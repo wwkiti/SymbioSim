@@ -7,7 +7,7 @@
 
 [English](README.md) | 简体中文
 
-[![项目主页 · 即将上线](https://img.shields.io/badge/Project_Page-Coming_Soon-536878)](#7-示例展示) [![论文 · 即将发布](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-引用说明) [![许可证待定](https://img.shields.io/badge/License-TBD-lightgrey)](#10-详细文档与说明)
+[![项目主页](https://img.shields.io/badge/Project_Page-Live-0969da)](https://wwkiti.github.io/SymbioSim/) [![论文 · 即将发布](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-引用说明) [![许可证待定](https://img.shields.io/badge/License-TBD-lightgrey)](#10-详细文档与说明)
 
 [快速开始](#3-快速开始) · [Web 端界面与功能使用](#web-端界面与功能使用) · [系统架构](#4-系统结构与模块地图) · [核心模块](#5-核心模块) · [接入你的方法](#6-接入你的方法--扩展指南) · [引用说明](#8-引用说明)
 
@@ -202,7 +202,7 @@ SymbioSim/
 
 ### 更多示例
 
-完整视频和图集将集中放在**项目主页**。
+可在[项目主页](https://wwkiti.github.io/SymbioSim/)观看人机握手、搬箱和三维回放等原型演示视频。
 
 | 示例 | 现有内容 | 待补充 |
 | --- | --- | --- |

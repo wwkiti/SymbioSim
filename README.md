@@ -7,7 +7,7 @@ Inspect an interaction in the lab, then replay it from any angle in a browser.
 
 English | [简体中文](README_ZH.md)
 
-[![Project Page — Coming Soon](https://img.shields.io/badge/Project_Page-Coming_Soon-536878)](#7-examples) [![Paper — Coming Soon](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-citation) [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey)](#10-documentation--notices)
+[![Project Page](https://img.shields.io/badge/Project_Page-Live-0969da)](https://wwkiti.github.io/SymbioSim/) [![Paper — Coming Soon](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-citation) [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey)](#10-documentation--notices)
 
 [Quick Start](#3-quick-start) · [Web Viewer Walkthrough](#web-viewer-walkthrough) · [Architecture](#4-system-structure) · [Modules](#5-modules) · [Add Your Method](#6-add-your-method) · [Citation](#8-citation)
 
@@ -202,7 +202,7 @@ Drag the replay timeline back to the moment the robot sits. Watch at **0.5×** t
 
 ### More examples
 
-The **Project Page** will host the full gallery and videos.
+Watch prototype demo videos of a human–robot handshake, box lifting and 3D replay on the [Project Page](https://wwkiti.github.io/SymbioSim/).
 
 | Example | Available now | Showcase status |
 | --- | --- | --- |
