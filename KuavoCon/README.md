@@ -1,84 +1,86 @@
-# KuavoCon · PICO VR 客户端
+# KuavoCon · PICO VR client
 
-[两端共同的 IP 与连接配置](../README.md)
+English | [简体中文](README_ZH.md)
 
-KuavoCon 是 EmbodiedAR 的 Unity VR 客户端，面向 PICO 4 Ultra：接收 Web 端的 S53 机器人动作，在头显显示机器人；通过空间锚点建立实验室坐标系，并将人体骨骼通过 UDP 发送给 Python 接收端。
+[IP and connection settings for both projects](../README.md)
 
-项目许可证待定。源码、模型、字体、材质和第三方包的公开授权需分别核对，见 [第三方与发布说明](THIRD_PARTY_NOTICES.md)。最终由维护者手动压缩目录，不自动生成 ZIP。
+KuavoCon is the Unity VR client for EmbodiedAR, targeting PICO 4 Ultra. It receives S53 robot motion from the web service and displays the robot in the headset. It uses spatial anchors to establish the laboratory coordinate system and sends the user's skeleton to the Python receiver over UDP.
 
-## 设备兼容性
+The project license is pending. Public distribution rights for the source, models, fonts, materials and third-party packages require separate review. See [third-party and release notes](THIRD_PARTY_NOTICES.md) (Chinese). The maintainers package the directory manually. There is no automatic ZIP step.
 
-**当前工程以 PICO 4 Ultra 为目标，没有写死型号或设备序列号白名单，但不代表所有 PICO 设备都能直接运行。SDK 支持范围与本工程完成真机验证的范围应分开看待。**
+## Device compatibility
 
-| 项目 | 要求与限制 |
+**The project targets PICO 4 Ultra. It has no hard-coded allowlist of models or serial numbers. Device compatibility still requires testing on hardware, even when the SDK supports a device.**
+
+| Item | Requirements and limits |
 | --- | --- |
-| PICO 4 Ultra 系列 | 官方 SDK 系统要求为 PICO OS 5.14.0 及以上；本工程仍需在实际设备上完成验收 |
-| PICO 4 系列 | 官方 SDK 系统要求列为 PICO OS 5.13.0；SDK 3.4.0 已加入该系列的空间锚点支持，但本工程尚未验证其完整流程，不保证直接兼容 |
-| Neo3 及其他型号 | 未验证，不列为本工程已支持设备 |
-| 空间锚点 | 必须支持当前 PICO 空间锚点 API，并允许空间数据权限；启动流程依赖锚点标定/恢复，没有不支持锚点时自动跳过的降级模式 |
-| 人体动捕配件 | 需要 PICO Motion Tracker 完成配对和标定，设备返回有效身体追踪状态后才发送人体数据 |
-| 骨骼模式 | 使用 24 关节全身模式；当前 Python 接收端不接受半身骨骼 |
-| 操作与网络 | 首次锚点标定按现有流程使用手柄；头显和电脑需处于可互通的局域网 |
+| PICO 4 Ultra series | The SDK lists PICO OS 5.14.0 or later. Project validation on a physical device is still pending. |
+| PICO 4 series | The SDK lists PICO OS 5.13.0. SDK 3.4.0 added spatial anchors for this series. The full project workflow remains unverified and compatibility is not guaranteed. |
+| Neo3 and other models | Untested and outside the project's list of supported devices. |
+| Spatial anchors | The device must support the current PICO spatial anchor API and grant spatial data permission. Startup requires anchor calibration or recovery and has no automatic bypass for devices without anchor support. |
+| Body capture accessories | Pair and calibrate PICO Motion Tracker. The app sends body data only when the device reports a valid body tracking state. |
+| Skeleton mode | Use 24-joint full-body tracking. The current Python receiver rejects half-body skeletons. |
+| Controls and network | Use the controllers for initial anchor calibration. The headset and computer must be able to reach each other over the LAN. |
 
-SDK 要求参考 [PICO 官方硬件和软件要求](https://developer-cn.picoxr.com/document/unity/hardware-and-software-requirements/)、[SDK 3.4.0 更新说明](https://github.com/Pico-Developer/PICO-Unity-Integration-SDK/releases/tag/release_3.4.0) 和 [身体追踪说明](https://developer.picoxr.com/document/unity/body-tracking/)。具体功能还取决于设备固件、权限与追踪状态；版本达到上述要求不等于本工程已经验证兼容。
+For the SDK requirements, see [PICO hardware and software requirements](https://developer-cn.picoxr.com/document/unity/hardware-and-software-requirements/), [SDK 3.4.0 release notes](https://github.com/Pico-Developer/PICO-Unity-Integration-SDK/releases/tag/release_3.4.0) and [body tracking](https://developer.picoxr.com/document/unity/body-tracking/). Feature availability also depends on firmware, permissions and tracking state.
 
-**当前尚未完成此次整理后的 Unity 构建及 PICO 真机验收。** 不应把静态协议检查或编辑器模拟数据作为设备兼容性验证。
+**This revision has not been built in Unity or verified on physical PICO hardware.** Static protocol checks and simulated editor data cannot establish device compatibility.
 
-## 环境与依赖
+## Environment and dependencies
 
-- Unity **2022.3.62f3**，以 `ProjectSettings/ProjectVersion.txt` 为准。
-- 安装 Android Build Support 及配套 SDK、NDK、OpenJDK。当前配置为 ARM64、IL2CPP，最低 Android API 29。
-- PICO SDK 的 Git 依赖固定为 `release_3.4.0`；OpenXR 1.14.3、XR Hands 1.4.3、XR Interaction Toolkit 的具体解析版本见 `Packages/packages-lock.json`。
-- 保留 `Packages/manifest.json`、`packages-lock.json` 和 `UnityPackages/urdf-importer-0.5.2-android-safe-patched.tgz`。URDF 导入器是本地修改包，不能直接删除或替换为未核对的上游版本。
-- 首次打开项目需通过 Unity Package Manager 获取依赖；`Library/` 会重新生成。Git 依赖需要可用的 Git 和网络。
+- Use **Unity 2022.3.62f3** as specified in `ProjectSettings/ProjectVersion.txt`.
+- Install Android Build Support and its SDK, NDK and OpenJDK. The current configuration uses ARM64 and IL2CPP with Android API 29 as the minimum.
+- The PICO SDK Git dependency is pinned to `release_3.4.0`. See `Packages/packages-lock.json` for the resolved versions of OpenXR 1.14.3, XR Hands 1.4.3 and XR Interaction Toolkit.
+- Keep `Packages/manifest.json`, `packages-lock.json` and `UnityPackages/urdf-importer-0.5.2-android-safe-patched.tgz`. The URDF importer contains local modifications. Do not remove it or replace it with an unreviewed upstream version.
+- On first open, Unity Package Manager fetches the dependencies and Unity regenerates `Library/`. Git dependencies require Git and network access.
 
-## 打开与构建
+## Open and build the project
 
-1. 在 Unity Hub 中添加本目录，使用上述精确版本打开，等待导入和包解析完成。
-2. 将构建平台切换到 Android，检查 PICO/OpenXR 设置及 Console 错误。
-3. Build Settings 中保留并按顺序启用三个场景：`LabAnchorStartup` → `AnchorCalibration` → `RobotKuavoInteractor`。不要从主场景跳过锚点启动流程验证真机功能。
-4. 设置下面的两个网络目标，再 Build / Build And Run 安装到头显。当前包名为 `com.kuavo.kuavocon`。
-5. PICO 平台 App ID、签名文件名和签名别名已清空，且当前未启用自定义签名。若使用需要 App ID 的平台服务，请配置自己的平台应用；正式发布时自行准备签名，密钥与口令不放入源码。
+1. Add the `KuavoCon/` directory in Unity Hub. Open it with the exact editor version above and wait for asset import and package resolution.
+2. Switch the build platform to Android, review the PICO/OpenXR settings and check the Console for errors.
+3. In Build Settings, enable the three scenes in order, `LabAnchorStartup` → `AnchorCalibration` → `RobotKuavoInteractor`. Start with the anchor workflow when testing on hardware. Opening the main scene directly skips that workflow.
+4. Set both network destinations below. Use **Build** and install the APK, or use **Build And Run**. The package name is `com.kuavo.kuavocon`.
+5. The PICO platform App ID, keystore filename and signing alias have been cleared. Custom signing is disabled. Configure your own platform app if a service requires an App ID. Prepare your own release signing credentials and keep keys and passwords out of the source tree.
 
-当前环境未发现可执行 Unity 编辑器，因此此次整理不包含 Unity 编译、Android 完整构建或真机验收。原有 APK 已按维护者确认删除，后续请从源码重新构建。
+No Unity editor executable was available during the source cleanup. That review excluded Unity compilation, a full Android build and testing on hardware. The previous APK was removed with maintainer approval. Rebuild it from source.
 
-## 网络配置
+## Network configuration
 
-在 `Assets/Scenes/RobotKuavoInteractor.unity` 中设置：
+Set these fields in `Assets/Scenes/RobotKuavoInteractor.unity`.
 
-| 组件 | 字段 | 值 |
+| Component | Fields | Value |
 | --- | --- | --- |
-| `RobotController` | `host`、`port` | Web 服务电脑的局域网 IPv4、TCP `10086` |
-| `BodyTrackingUdpStreamer` | `targetIp`、`targetPort` | 同一电脑的 IPv4、UDP `10086`（须匹配 `PICO_TRACKER_PORT`） |
-| `BodyTrackingUdpStreamer` | `sendJson` | **false**，使用 PBS3 二进制分片 |
-| `BodyTrackingUdpStreamer` | `sendRate` | 当前场景为 60 Hz，不代表保证达到的接收帧率 |
+| `RobotController` | `host`, `port` | LAN IPv4 address of the web host, TCP `10086` |
+| `BodyTrackingUdpStreamer` | `targetIp`, `targetPort` | Same computer's IPv4 address, UDP `10086` (must match `PICO_TRACKER_PORT`) |
+| `BodyTrackingUdpStreamer` | `sendJson` | **false** for PBS3 binary fragments |
+| `BodyTrackingUdpStreamer` | `sendRate` | 60 Hz in the current scene. Actual receive rates may vary. |
 
-当前脚本默认值和场景保存值均使用 `192.168.1.100`，这是示例地址，下载者必须改为自己的电脑地址。不要把 `127.0.0.1` 当作另一台电脑，也不要将监听地址 `0.0.0.0` 配置为连接目标。Inspector 序列化值优先于脚本中的默认字段值，因此仅修改 C# 默认值可能不会改变现有场景。
+The scripts and the saved scene both use the example `192.168.1.100`. Replace it with your computer's address. On the headset, `127.0.0.1` refers to the headset itself. The server bind address `0.0.0.0` is unsuitable as a destination. Serialized Inspector settings take precedence over C# defaults, so changing defaults alone may leave the existing scene unchanged.
 
-启动 Web 端并点击“连接设备”后，VR TCP 客户端连接 Web 服务；动作加载只预览，播放后才发送。VR 的人体 UDP 发送则受空间锚点和身体追踪状态控制。两端共用 TCP/UDP 10086 不冲突。
+Start the web service and click **连接设备** (Connect devices) so the VR TCP client can connect. Loading a motion only previews it. Playback starts transmission. The headset sends body data over UDP when the spatial anchor and body tracking states are valid. TCP and UDP can both use port 10086.
 
-目前不要启用 `sendJson`：Unity `JsonUtility` 将 Vector3/Quaternion 写成对象，而 Python 端预期数组。默认 PBS3 二进制结构已静态核对；没有修改现有设备行为。
+Keep `sendJson` disabled. Unity's `JsonUtility` serializes Vector3 and Quaternion as objects, while Python expects arrays. The default PBS3 binary layout has been checked statically. This review left existing device behavior unchanged.
 
-## 使用与文档
+## Usage and documentation
 
-- [空间锚点使用说明](docs/使用说明.md)：两点标定、恢复、重新标定和手柄按键。
-- [两端连接指南](../README.md)：IP、端口、启动顺序与故障定位。
-- [VR 客户端架构](docs/architecture.md)：模块、场景流程和线程数据流。
-- [S53 / Web / VR 协议](../docs/通信协议.md)。
+- The [spatial anchor guide](docs/spatial_anchor_guide.md) (Chinese) covers two-point calibration, recovery, recalibration and controller buttons.
+- The [shared connection guide](../README.md) covers IP settings, ports, startup order and troubleshooting.
+- The [VR client architecture](docs/architecture.md) (Chinese) describes modules, scene transitions and data flow between threads.
+- The [S53, web and VR protocol](../docs/communication_protocol.md) (Chinese) describes data formats and coordinate conversions.
 
-Web 端 demo 为 `scene/3dgs_registered.ply` 和 `kuavo_s53_data/sit_on_chair_corrected.json`，保留在 EmbodiedAR 工程中，不重复复制进 Unity。VR 端模型与关节绑定在场景/预制体中。两个工程可分别分发，目录并列放置方便维护，但运行时通过网络连接，不依赖相对目录。
+The [web demo](../EmbodiedAR/README.md#motion-demo) uses `scene/3dgs_registered.ply` and `kuavo_s53_data/sit_on_chair_corrected.json`. Supply these locally under `EmbodiedAR/`. There is no need to copy them into Unity. The VR model and joint bindings live in the scene and prefab. The projects can be packaged separately. Keeping their directories together helps maintenance, but runtime communication uses the network and is independent of their relative paths.
 
-## 目录与清理边界
+## Project layout and cleanup
 
 ```text
 KuavoCon/
-├── Assets/           # 场景、脚本、模型、字体及每个资源的 .meta
-├── Packages/         # 包清单和锁文件
-├── ProjectSettings/  # Unity 与 Android/XR 设置
-├── UnityPackages/    # manifest 引用的定制 URDF 导入包
-└── docs/             # 使用及协议文档
+├── Assets/           # Scenes, scripts, models, fonts and matching .meta files
+├── Packages/         # Package manifest and lockfile
+├── ProjectSettings/  # Unity, Android and XR settings
+├── UnityPackages/    # Custom URDF importer referenced by the manifest
+└── docs/             # Usage and protocol documentation
 ```
 
-保留全部 `Assets/` 与对应 `.meta`，不要凭文件大小删除模型、材质、示例依赖或字体。`Library/`、`Logs/`、`Temp/`、`UserSettings/`、IDE 文件和工具锁文件不属于源码，清理时先关闭 Unity。APK 是构建产物；是否随发布提供与源码分开决定。
+Keep all of `Assets/` and the corresponding `.meta` files. File size alone is no reason to delete models, materials, sample dependencies or fonts. Close Unity before cleaning `Library/`, `Logs/`, `Temp/`, `UserSettings/`, IDE files or tool locks. These are local files outside the source distribution. APKs are build products. Decide separately whether a release will include one.
 
-本次已直接清理 Library、Logs、UserSettings、工具锁目录、Git 历史及原 APK；未生成 ZIP。源码资源及原有修改已保留。
+The original source cleanup removed Library, Logs, UserSettings, tool lock directories, the previous Git history and the old APK. It preserved source assets and existing edits and produced no ZIP.

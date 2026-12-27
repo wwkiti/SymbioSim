@@ -1,6 +1,6 @@
 # 两端通信协议
 
-[连接与配置指南](../README.md)
+连接与配置指南 · [English](../README.md) | [简体中文](../README_ZH.md)
 
 本文统一描述 Web 与 VR 的数据约定。网络地址和启动顺序见上方连接指南；以下 `robot/`、`visualization/` 路径均相对 `EmbodiedAR/`，Unity 接收与推流脚本位于 `KuavoCon/Assets/`。
 
@@ -109,4 +109,4 @@ Python 组帧器也接受带 epoch 的 JSON，但当前 Unity `sendJson=true` �
 
 Web 与 VR 分别提供 TCP 机器人通道和 UDP 人体通道，二者的可用状态要分别判断。`GET /api/vr/status` 用于机器人 TCP 诊断，人体及运行状态见 `GET /state`。UDP 没有 TCP 式连接握手，端口正在监听不表示已收到有效人体帧。
 
-本协议依据当前源码整理。字段、关节顺序和二进制布局一致，不等于已完成 Unity 构建、PICO 真机、空间锚点恢复或真实空间配准验收。配置和排查步骤统一见 [连接指南](../README.md)。
+本协议依据当前源码整理。字段、关节顺序和二进制布局一致，不等于已完成 Unity 构建、PICO 真机、空间锚点恢复或真实空间配准验收。配置和排查步骤统一见 [连接指南](../README_ZH.md)。

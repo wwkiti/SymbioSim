@@ -1,24 +1,26 @@
 # EmbodiedAR
 
-[两端共同的 IP 与连接配置](../README.md)
+English | [简体中文](README_ZH.md)
 
-EmbodiedAR 是面向人体与机器人动作观察、记录和 VR 联动的 Web 可视化工具。它接收 Pico 全身骨骼数据，生成 SMPL 人体网格，在浏览器中展示 Kuavo S53 机器人、人体及场景，并支持 S53 动作播放、录制回放和向 VR 发送动作。
+[IP and connection settings for both projects](../README.md)
 
-**发布状态：源码整理阶段，项目许可证待定。** 当前保留指定的场景与动作 demo；SMPL 参数由使用者从官方取得。第三方组件遵循各自许可证，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。
+EmbodiedAR is a web viewer for observing and recording human and robot motion and playing robot motion in VR. It receives full-body skeleton data from Pico, generates an SMPL body mesh and displays the person, Kuavo S53 robot and scene in the browser. It can play S53 motions, replay recordings and send motion to the headset.
 
-## 功能
+**Release status — The source is being prepared for distribution. The project license is pending.** Supply the demo scene and motion locally and obtain SMPL parameters from the official site. Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) (Chinese).
 
-- Pico UDP 骨骼输入、坐标变换和 SMPL 人体显示。
-- Kuavo S53 的 27 关节动作 JSON 加载、预览、播放、暂停、定位及倍速。
-- Web 与 VR 共用动作时钟，通过 TCP JSON Lines 发送 Unity 坐标系下的动作。
-- 人体与机器人状态录制、异步保存及回放。
-- 浏览本地 PLY 网格、点云与高斯场景；支持深浅主题和触屏控制面板。
+## Features
 
-本工程提供接收端和 Web 查看器，配套 VR 源码见 [KuavoCon](../KuavoCon/README.md)。项目不包含机器人硬件控制栈、训练流程或人体到机器人动作重定向算法。
+- Receive Pico skeletons over UDP, transform coordinates and display an SMPL body.
+- Load and preview 27-joint Kuavo S53 JSON motions, play, pause, seek and adjust playback speed.
+- Use a shared playback clock for the browser and VR. Send motion in Unity coordinates as JSON Lines over TCP.
+- Record human and robot state, save asynchronously and replay recordings.
+- Browse local PLY meshes, point clouds and Gaussian scenes with light and dark themes and a touch-friendly control panel.
 
-## 安装与启动
+This project provides the receiver and web viewer. See [KuavoCon](../KuavoCon/README.md) for the VR client. The scope excludes robot hardware control, training pipelines and human-to-robot motion retargeting.
 
-以下命令在项目根目录执行。参考依赖来自现有 Python 3.8.20 环境；新建环境可使用 Python 3.10。该依赖组合包含旧版 SMPL/Chumpy，不应直接假设兼容 Python 3.11 及以上。
+## Installation and startup
+
+Run the following commands from `EmbodiedAR/`. The reference dependency versions come from an existing Python 3.8.20 environment. You can use Python 3.10 for a new environment. The dependency set includes older SMPL and Chumpy code, so compatibility with Python 3.11 and later is uncertain.
 
 ```bash
 python3.10 -m venv .venv
@@ -26,110 +28,109 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-### 获取并放置 SMPL 模型
+### Obtain and place the SMPL model
 
-模型文件已从当前目录移除，下载说明也放在 [模型原目录](smpl/data/vibe_data/README.md)。
+The repository omits model parameters. See the [download guide in the model directory](smpl/data/vibe_data/README.md) and the [SMPL wrapper overview](smpl/README.md).
 
-1. 打开 [SMPL 官方网站](https://smpl.is.tue.mpg.de/)，注册并登录，接受相应许可后进入 Downloads 下载模型；[官方许可说明](https://smpl.is.tue.mpg.de/modellicense.html)。
-2. 准备兼容的中性模型，放到项目根目录下的 `smpl/data/vibe_data/SMPL_NEUTRAL.pkl`。默认查看器只使用中性模型；`SMPL_MALE.pkl` 和 `SMPL_FEMALE.pkl` 可选。
-3. 单独准备辅助回归器 `smpl/data/vibe_data/J_regressor_extra.npy`，不要假设官方模型下载包已包含它。其来源与兼容版本仍待维护者补充。
-4. 准备 `robot/kuavos53/urdf/biped_s53.urdf` 及其引用的 `robot/kuavos53/meshes/*.STL`。
+1. Register and sign in at the [official SMPL site](https://smpl.is.tue.mpg.de/). Review and accept the applicable [model license](https://smpl.is.tue.mpg.de/modellicense.html), then use Downloads to obtain the model.
+2. Place a compatible neutral model at `smpl/data/vibe_data/SMPL_NEUTRAL.pkl`. The default viewer uses only the neutral model. `SMPL_MALE.pkl` and `SMPL_FEMALE.pkl` are optional.
+3. Obtain `smpl/data/vibe_data/J_regressor_extra.npy` separately. The official model package may omit this auxiliary regressor. The maintainers still need to document its source and compatible version.
+4. Supply `robot/kuavos53/urdf/biped_s53.urdf` and all the `robot/kuavos53/meshes/*.STL` files it references.
 
 ```text
 smpl/data/vibe_data/
-├── SMPL_NEUTRAL.pkl       # 必需：自行从官方取得兼容模型
-├── J_regressor_extra.npy  # 必需：另行取得辅助回归器
-├── SMPL_MALE.pkl          # 可选
-└── SMPL_FEMALE.pkl        # 可选
+├── SMPL_NEUTRAL.pkl       # Required, obtain a compatible official model
+├── J_regressor_extra.npy  # Required, obtain separately
+├── SMPL_MALE.pkl          # Optional
+└── SMPL_FEMALE.pkl        # Optional
 ```
 
-模型下载包的文件名可能不同，须核对类型及格式；当前尚未验证最新官方模型与本项目的兼容性。SMPL 参数文件不作为项目公开分发内容。本地已有文件可继续用于开发，最后手动打包时需排除它们。详细要求见 [资产准备说明](docs/assets.md#smpl-下载说明)。
+Filenames vary across downloads. Check the model type and format. Compatibility with the latest official release remains unverified. You may continue using licensed local files for development. Exclude SMPL parameters from manually prepared public packages. See the [SMPL download notes](docs/assets.md#smpl-下载说明) (Chinese).
 
-安装依赖后，按 [资产准备说明](docs/assets.md) 放置自行取得授权的 SMPL 模型、辅助回归器及 S53 URDF/STL。**完整后端启动时就会加载人体模型和机器人模型；仅安装 Python 依赖不能启动完整查看器。** 场景、实测动作和历史录制则是可选项。
+Follow the [asset guide](docs/assets.md) (Chinese) to place your authorized SMPL model, regressor and S53 URDF/STL files. **The full backend loads both the human and robot models at startup. Installing Python dependencies alone is insufficient.** Scenes, captured motions and previous recordings are optional.
 
 ```bash
 bash start_web_viewer.sh
-# 或
+# Or run Python directly
 python visualization/run_web_viewer_only.py
 ```
 
-浏览器打开 [本地查看器](http://127.0.0.1:8081)。启动脚本使用当前 Python 环境，不自动激活 Conda；需要指定解释器时：
+Open the [local viewer](http://127.0.0.1:8081). The startup script uses the current Python environment and leaves Conda activation to you. To select an interpreter explicitly, run the following command.
 
 ```bash
 PYTHON=/path/to/environment/bin/python bash start_web_viewer.sh
 ```
 
-已包含预构建的 `ui-assets/`，正常运行不需要 Node.js。修改前端时需要安装 Node.js（可使用 22 或 24）并重新构建，步骤见 [前端文档](visualization/frontend/web_viewer/README.md)。
+The prebuilt `ui-assets/` directory is included, so normal use requires no Node.js installation. To change the frontend, install Node.js (22 or 24) and follow the [frontend build guide](visualization/frontend/web_viewer/README.md).
 
-## 使用流程
+## Using the viewer
 
-1. 启动服务，进入浏览器工作区。未连接设备时可加载并预览本地机器人动作。
-2. 将有权使用的 S53 JSON 放到 `kuavo_s53_data/`。加载只预览首帧，点击播放后动作才开始推进。
-3. 需要设备联动时点击“连接设备”：Pico 向电脑发送 UDP 骨骼数据，VR 客户端连接电脑的 TCP 服务。VR 连接后点击播放才会发送 S53 动作。
-4. 将场景放到 `scene/`，在“场景与显示”刷新并选择。场景坐标须事先配准，查看器不会自动配准。
-5. 在“录制与回放”记录当前状态，停止后等待保存完成，再加载录制回放。进入录制回放后，需要先退出才能控制独立的 S53 动作播放。
+1. Start the service and enter the browser workspace. You can load and preview local robot motion offline.
+2. Place S53 JSON files you have permission to use in `kuavo_s53_data/`. Loading previews the first frame. Click Play to advance the motion.
+3. Click **连接设备** (Connect devices) to enable device communication. Pico sends skeletons over UDP, and the VR client connects to the computer's TCP server. Click Play after VR connects to send S53 motion.
+4. Place scenes in `scene/`, refresh the list in **场景与显示** (Scene and display) and choose a file. Register the scene coordinates before loading. The viewer uses them as supplied.
+5. Use **录制与回放** (Record and replay) to record the current state. After stopping, wait for the save to finish before loading the recording. Exit recording replay to control standalone S53 motion playback again.
 
-### 网络端口
+### Network ports
 
-| 用途 | 协议 | 默认地址 | 配置方式 |
+| Purpose | Protocol | Default address | Configuration |
 | --- | --- | --- | --- |
-| Web 页面与 HTTP API | TCP / HTTP | `0.0.0.0:8081` | 当前入口脚本内指定 |
-| Pico 骨骼接收 | UDP | `0.0.0.0:10086` | 环境变量 `PICO_TRACKER_PORT` |
-| Web 向 VR 发送动作 | TCP | `0.0.0.0:10086` | 当前后端常量 `VR_TCP_PORT` |
+| Web page and HTTP API | TCP / HTTP | `0.0.0.0:8081` | Set in the entry script |
+| Receive Pico skeletons | UDP | `0.0.0.0:10086` | `PICO_TRACKER_PORT` environment variable |
+| Send motion to VR | TCP | `0.0.0.0:10086` | `VR_TCP_PORT` backend constant |
 
-UDP 与 TCP 可使用相同端口号。例如 `PICO_TRACKER_PORT=10087 bash start_web_viewer.sh` 只改变 Pico 接收端口。HTTP 和设备接口目前没有登录认证或 TLS，请在受信任的本地网络运行。服务启动不会自动连接设备，点击“连接设备”才启动设备监听。
+UDP and TCP can share a port number. For example, `PICO_TRACKER_PORT=10087 bash start_web_viewer.sh` changes only the Pico receive port. The HTTP and device interfaces currently lack login authentication and TLS. Run them on a trusted local network. Click **连接设备** to start the device listeners after starting the service.
 
-## 实测演示
+## Motion demo
 
-演示资源为 `scene/3dgs_registered.ply`（约 392 MiB）和 `kuavo_s53_data/sit_on_chair_corrected.json`，按以下步骤使用：
+The example uses `scene/3dgs_registered.ply` (about 392 MiB) and `kuavo_s53_data/sit_on_chair_corrected.json`. These files are outside Git. Place authorized copies at those paths. If your files have different names, choose the corresponding entries in the viewer.
 
-1. 按上文准备 SMPL 中性模型、辅助回归器及 S53 URDF/STL，安装依赖并启动服务。
-2. 打开 `http://127.0.0.1:8081`，在场景选择器刷新并选择 `3dgs_registered.ply`，等待加载完成。大场景需要较多浏览器内存和加载时间。
-3. 在动作选择器加载 `sit_on_chair_corrected.json`，检查首帧预览后点击播放。浏览器预览无需连接 VR。
-4. 如需头显联动，按 [共同连接指南](../README.md) 设置 IP、启动设备监听并连接，再播放动作。
+1. Prepare the neutral SMPL model, regressor and S53 URDF/STL files, install the dependencies and start the service.
+2. Open `http://127.0.0.1:8081`, refresh the scene selector and choose `3dgs_registered.ply`. Wait for it to load. Large scenes need additional browser memory and loading time.
+3. Load `sit_on_chair_corrected.json` in the motion selector, check the first-frame preview and click Play. Browser previews work without VR.
+4. To use a headset, follow the [shared connection guide](../README.md) to set the IP, start the listeners and connect VR before playing the motion.
 
-场景使用文件自身坐标，不自动配准。当前未重新验收这组场景与动作共同播放的空间对齐效果；演示动作不作为真实机器人硬件指令。目前未指定配套视频。
+The viewer uses the scene's own coordinates without automatic registration. Spatial alignment of this scene and motion during playback has not been revalidated. The demo motion is for visualization only. Do not send it as commands to a physical robot. No companion video has been specified.
 
-最终由维护者手动打包，保留以上两个 demo；其他采集资产的发布范围另行确认。
+The maintainers plan to retain these two examples when packaging manually. The distribution scope for other captured assets remains pending.
 
-## 项目结构
+## Project layout
 
 ```text
 EmbodiedAR/
-├── pico_tracker/                 # Pico 协议、骨骼校验、坐标和 SMPL 转换
-├── smpl/                        # SMPL Python 封装；data/ 为本地授权资产
+├── pico_tracker/                 # Pico protocol, skeleton checks, coordinates and SMPL conversion
+├── smpl/                         # Python wrapper and local licensed data under data/
 ├── visualization/
-│   ├── backend/                 # HTTP、设备连接、动作、录制和回放
-│   ├── human/                   # Pico 数据生产与人体网格生成
-│   ├── robot/                   # S53 动作解析、运动学与 VR 编码
-│   ├── frontend/web_viewer/     # React UI、Three.js/Spark、预构建资源
-│   └── run_web_viewer_only.py   # 启动入口
-├── docs/                        # 中文文档
-├── licenses/                    # 第三方许可文本
-└── start_web_viewer.sh          # 使用当前环境启动
+│   ├── backend/                  # HTTP, devices, motion, recording and replay
+│   ├── human/                    # Pico data production and body mesh generation
+│   ├── robot/                    # S53 motion parsing, kinematics and VR encoding
+│   ├── frontend/web_viewer/      # React UI, Three.js, Spark and prebuilt assets
+│   └── run_web_viewer_only.py    # Entry point
+├── docs/                         # Technical documentation in Chinese
+├── licenses/                     # Third-party license texts
+└── start_web_viewer.sh           # Launch in the current environment
 ```
 
-本地 `robot/`、`scene/`、`kuavo_s53_data/`、`kuavo_s53_data_video/` 和 `visualization/recordings/` 是资产或运行数据目录，不进入源码分发包。
+The local `robot/`, `scene/`, `kuavo_s53_data/`, `kuavo_s53_data_video/` and `visualization/recordings/` directories contain assets or runtime data and are excluded from the source tree in Git.
 
-## 文档与开发
+## Documentation and development
 
-| 文档 | 内容 |
+| Guide | Contents |
 | --- | --- |
-| [架构与数据流](docs/architecture.md) | 模块职责、Pico 接入、录制与接口 |
-| [资产准备](docs/assets.md) | 必需模型、目录布局与缺失资产排查 |
-| [S53 数据及 Web/VR 协议](../docs/通信协议.md) | 字段、关节顺序、坐标转换与播放规则 |
-| [前端开发](visualization/frontend/web_viewer/README.md) | 构建、界面边界与浏览器测试 |
-| [贡献指南](CONTRIBUTING.md) | 开发验证、问题反馈与变更范围 |
-| [第三方说明](THIRD_PARTY_NOTICES.md) | 外部代码、许可证与待核对项 |
+| [Architecture and data flow](docs/architecture.md) (Chinese) | Modules, Pico input, recording and APIs |
+| [Asset preparation](docs/assets.md) (Chinese) | Required models, directory layout and troubleshooting |
+| [S53 data and the Web/VR protocol](../docs/communication_protocol.md) (Chinese) | Fields, joint order, coordinate transforms and playback rules |
+| [Frontend development](visualization/frontend/web_viewer/README.md) | Builds, UI responsibilities and browser tests |
+| [Contributing](CONTRIBUTING.md) (Chinese) | Development checks, reporting issues and scope of changes |
+| [Third-party notices](THIRD_PARTY_NOTICES.md) (Chinese) | External code, licenses and outstanding reviews |
 
-文档仅保留中文说明。
+Run the Python tests from `EmbodiedAR/`.
 
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pytest pico_tracker/test_smpl_conversion.py visualization/backend/test -q
 ```
 
-部分测试会使用本地 TCP 回环连接；协议与文件响应测试使用合成数据，不需要分发实测动作或模型。完整查看器启动仍需要授权资产。测试要求和仅使用标准库测试框架的命令见贡献指南。
+Some tests use local TCP loopback connections. Protocol and file response tests use synthetic data and require no distribution of captured motions or models. The full viewer still needs licensed assets. The contribution guide lists test prerequisites and commands for the standard-library test suite.
 
-最终由维护者手动打包当前项目，并保留父目录的共同连接指南和统一通信协议。打包时排除 SMPL 模型参数、未选中的本地采集数据、缓存、依赖安装目录及本地配置；保留源码、文档、前端预构建资源和上述两个演示文件。项目许可证和第三方分发核对仍待完成。
-
+The maintainers will package the project manually and keep the shared connection guide and protocol from the parent directory. Exclude SMPL parameters, unselected capture data, caches, installed dependencies and local configuration. Retain the source, documentation, prebuilt frontend assets and two designated demo files. The project license and third-party distribution review are still pending.

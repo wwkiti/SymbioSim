@@ -1,15 +1,19 @@
-# SMPL 模型下载与放置
+# Download and place the SMPL model
 
-模型参数已从当前项目移除。请在此目录放置自行取得授权的兼容模型。
+English | [简体中文](README_ZH.md)
 
-1. 打开 [SMPL 官方网站](https://smpl.is.tue.mpg.de/)，注册并登录。
-2. 阅读并接受适用的 [官方模型许可](https://smpl.is.tue.mpg.de/modellicense.html)，进入登录后的 Downloads 页面下载 SMPL 模型。
-3. 核对类型及格式，将兼容的中性模型放在本文件同目录，最终路径为 `smpl/data/vibe_data/SMPL_NEUTRAL.pkl`。当前尚未验证最新官方下载版本的兼容性，不能仅靠改名假设兼容。
+[SMPL code and models](../../README.md) · [EmbodiedAR installation](../../../README.md#installation-and-startup)
 
-| 文件 | 要求 |
+Model parameters are excluded from this project. Place a compatible model you have permission to use in this directory.
+
+1. Register and sign in at the [official SMPL site](https://smpl.is.tue.mpg.de/).
+2. Read and accept the applicable [official model license](https://smpl.is.tue.mpg.de/modellicense.html). Open Downloads after signing in and download the SMPL model.
+3. Check the model type and format. Place the compatible neutral model alongside this file at `smpl/data/vibe_data/SMPL_NEUTRAL.pkl` relative to `EmbodiedAR/`. Compatibility with the latest official download remains unverified. Renaming a file alone cannot establish compatibility.
+
+| File | Requirement |
 | --- | --- |
-| `SMPL_NEUTRAL.pkl` | 默认查看器必需，从官方自行取得 |
-| `SMPL_MALE.pkl`、`SMPL_FEMALE.pkl` | 可选，默认查看器不使用 |
-| `J_regressor_extra.npy` | 项目封装必需，当前保留原文件；其来源及分发许可仍需维护者核对，不应假设官方模型包包含它 |
+| `SMPL_NEUTRAL.pkl` | Required by the default viewer. Obtain it from the official site. |
+| `SMPL_MALE.pkl`, `SMPL_FEMALE.pkl` | Optional. The default viewer uses neither. |
+| `J_regressor_extra.npy` | Required by the project wrapper. Obtain it separately. Git excludes the file, and the official model package may omit it. The maintainers still need to verify its origin and redistribution rights. |
 
-官方下载需要用户自行注册及接受许可，此处提供官方入口，不提供模型镜像或绕过登录的直链。不要把下载后的 SMPL 参数文件加入公开分发包。其他运行资产见 [资产说明](../../../docs/assets.md)。
+The official download requires individual registration and license acceptance. This guide links to the official site and provides no mirror or direct link that bypasses sign-in. Keep downloaded SMPL parameters out of public distribution packages. See the [asset guide](../../../docs/assets.md) (Chinese) for other runtime files.

@@ -1,164 +1,166 @@
-# EmbodiedAR 与 KuavoCon：连接与配置
+# SymbioSim · Connecting EmbodiedAR and KuavoCon
 
-本目录包含两个通过局域网通信的工程：
+English | [简体中文](README_ZH.md)
+
+SymbioSim connects two projects over a local network. This guide uses `SymbioSim/` for the repository root. Your local folder may have a different name, such as `Kuavo/`.
 
 ```text
-kuavo/
-├── README.md       # 两端共同的配置入口
-├── docs/通信协议.md # 两端共用的数据协议
-├── EmbodiedAR/     # 电脑端 Python/Web 服务
-└── KuavoCon/       # PICO 头显端 Unity 项目
+SymbioSim/
+├── README.md                       # English connection and setup guide
+├── README_ZH.md                    # Simplified Chinese connection and setup guide
+├── docs/communication_protocol.md  # Shared data protocol
+├── EmbodiedAR/                     # Python and web services on the computer
+└── KuavoCon/                       # Unity project for the PICO headset
 ```
 
-**VR 端两处目标 IP 都填写运行 EmbodiedAR 的电脑的局域网 IPv4。Web 端监听连接，无需填写头显 IP。** 以下以电脑 IP `192.168.1.100` 为例，使用时替换为实际地址；不要照抄示例地址。
+**Set both VR destinations to the LAN IPv4 address of the computer running EmbodiedAR.** The web service listens for connections and needs no headset address. Replace the example `192.168.1.100` throughout this guide with your computer's address.
 
-使用前请先阅读 [AR 端设备兼容性要求](KuavoCon/README.md#设备兼容性)：完整流程依赖 PICO 空间锚点，人体动捕还需要 Motion Tracker 和 24 关节全身模式。当前未完成此次整理后的真机验收。
+Check [headset compatibility](KuavoCon/README.md#device-compatibility) first. The full workflow requires PICO spatial anchors. Body capture also requires PICO Motion Tracker and 24-joint full-body tracking. This revision has not been verified on hardware.
 
-## 1. 先确认网络与电脑 IP
+## 1. Find the computer's LAN address
 
-电脑和 PICO 接入可互通的局域网。连接同一个普通路由器通常最方便；访客 Wi-Fi/AP 隔离可能阻止设备互通。
+Connect the computer and the PICO headset to a network where they can reach each other. Using the same router is usually simplest. Guest Wi-Fi or access point isolation can block traffic between devices.
 
-在运行 Web 服务的电脑上查询 IPv4：
+On Linux, run these commands on the computer hosting the web service.
 
 ```bash
-# Linux：查看无线网或有线网接口的 IPv4
+# Find the IPv4 address of the Wi-Fi or Ethernet interface
 ip -4 addr
-# 也可快速列出本机地址
+# List local addresses
 hostname -I
 ```
 
-Windows 可用 `ipconfig`，macOS 可在系统网络设置查看当前连接的 IPv4。选择能从头显访问的 Wi-Fi/以太网地址，避开 Docker、虚拟网卡或与头显不互通的 VPN 地址。存在多个地址时，以连接头显所在网络的网卡为准。
+On Windows, run `ipconfig`. On macOS, check the active connection in Network settings. If several addresses appear, choose the Wi-Fi or Ethernet interface on the headset's network. Avoid Docker, virtual adapters and VPN addresses the headset cannot reach.
 
-| 地址 | 在本项目中的含义 |
+| Address | Meaning |
 | --- | --- |
-| `192.168.1.100` | 本文示例电脑地址；实际填写你自己的 IPv4 |
-| `127.0.0.1` / `localhost` | 当前设备自己；可用于电脑本机浏览器，不能用于头显连接另一台电脑 |
-| `0.0.0.0` | 服务端监听所有本机 IPv4 网卡；不要将它填写为 VR 连接目标 |
+| `192.168.1.100` | Example computer address. Substitute your LAN IPv4 address. |
+| `127.0.0.1` / `localhost` | The device itself. Use it in a browser on the host computer. On the headset it points back to the headset. |
+| `0.0.0.0` | The server listens on all local IPv4 interfaces. Never enter this as a VR destination. |
 
-电脑 IP 变化后需要同步修改 VR 配置并重新构建安装。长期使用可在路由器为电脑设置 DHCP 地址保留。
+If the computer's IP changes, update both VR settings, rebuild the APK and reinstall it. A DHCP reservation on the router can keep the computer's address stable.
 
-## 2. 默认配置对照表
+## 2. Check the defaults
 
-| 用途 | 电脑端 EmbodiedAR | 头显端 KuavoCon |
+| Purpose | EmbodiedAR on the computer | KuavoCon on the headset |
 | --- | --- | --- |
-| Web 页面和 HTTP API | 监听 `0.0.0.0:8081` | VR 不通过 8081 收发机器人/人体帧 |
-| 机器人动作 | TCP 服务监听 `0.0.0.0:10086`，连接后向 VR 发送动作 | `RobotController.host=192.168.1.100`，`port=10086`；VR 主动连接电脑 |
-| 人体动捕 | UDP 接收监听 `0.0.0.0:10086` | `BodyTrackingUdpStreamer.targetIp=192.168.1.100`，`targetPort=10086`；VR 向电脑发送 |
-| 动捕格式 | PBS3 分片接收 | `sendJson=false` |
+| Web UI and HTTP API | Listens on `0.0.0.0:8081` | Robot and body frames use separate channels from HTTP. |
+| Robot motion | Listens on TCP `0.0.0.0:10086` and sends motion to VR during playback | Connects to `RobotController.host=192.168.1.100`, `port=10086` |
+| Body capture | Receives UDP on `0.0.0.0:10086` | Sends to `BodyTrackingUdpStreamer.targetIp=192.168.1.100`, `targetPort=10086` |
+| Body data format | Receives PBS3 fragments | `sendJson=false` |
 
-TCP 和 UDP 是不同协议，可以同时使用端口号 10086。机器人动作数据从电脑到 VR，但 TCP 连接由 VR 发起。两条通道使用同一个电脑 IP。
+TCP and UDP can both use port 10086. The headset opens the TCP connection and the computer sends robot motion over it. Both channels use the same computer IP.
 
-## 3. 在 Unity 中修改 VR 配置
+## 3. Configure the headset in Unity
 
-使用 **Unity 2022.3.62f3** 打开 `KuavoCon/`，等待包解析和资源导入。保留 `UnityPackages/` 中的定制 URDF 导入包。
+Open `KuavoCon/` in **Unity 2022.3.62f3**. Wait for Unity to resolve packages and import assets. Keep the custom URDF importer in `UnityPackages/`.
 
-打开场景：
+Open the main scene at the following path.
 
 ```text
 KuavoCon/Assets/Scenes/RobotKuavoInteractor.unity
 ```
 
-### 人体 UDP 发送目标
+### Body tracking over UDP
 
-在 Hierarchy 中选择 **PicoBodyStream**，在 Inspector 的 **Body Tracking Udp Streamer** 组件中填写：
+Select **PicoBodyStream** in the Hierarchy. In the Inspector, set these fields on **Body Tracking Udp Streamer**.
 
-| Inspector 字段 | 示例值 |
+| Inspector field | Example value |
 | --- | --- |
 | Target Ip | `192.168.1.100` |
 | Target Port | `10086` |
-| Send Rate | `60`（当前场景目标发送频率） |
-| Send Json | **不勾选**，使用默认 PBS3 二进制 |
+| Send Rate | `60` (target rate in the current scene) |
+| Send Json | **Unchecked** to use the default PBS3 binary format |
 
-### 机器人 TCP 连接目标
+### Robot motion over TCP
 
-选择场景中带 **Robot Controller** 组件的 S53 机器人对象，在 Inspector 填写：
+Select the S53 robot object with the **Robot Controller** component in the scene.
 
-| Inspector 字段 | 示例值 |
+| Inspector field | Example value |
 | --- | --- |
 | Host | `192.168.1.100` |
 | Port | `10086` |
-| Auto Reconnect | 保持启用 |
+| Auto Reconnect | Keep enabled |
 
-该组件当前添加在场景中的 S53 预制体实例上；请在主场景中查找组件，不能只修改预制体文件后就假设场景已更新。
+The component is attached to the S53 prefab instance in the main scene. Find it there and verify the scene settings even if you edited the prefab file.
 
-**保存场景后，重新构建并安装 APK，设置才会进入头显应用。** 当前项目没有经此次检查确认的头显内 IP 设置界面，不应假设可以在已安装 APK 中直接改地址。Inspector 保存值优先于 C# 默认值；只改脚本中的 `DefaultHost` 或 `targetIp` 默认值，不会自动更新已有场景的序列化配置。
+**Save the scene, rebuild the APK and install it on the headset to apply the settings.** This review did not confirm an in-app IP editor on the headset. Saved Inspector values take precedence over C# defaults. Editing `DefaultHost` or the `targetIp` default alone leaves existing serialized scene values unchanged.
 
-## 4. 启动电脑端
+## 4. Start EmbodiedAR
 
-先按 [EmbodiedAR 安装说明](EmbodiedAR/README.md) 安装依赖，并按 [模型下载说明](EmbodiedAR/smpl/data/vibe_data/README.md) 准备 SMPL 中性模型及必需的辅助文件。完整服务在启动时就需要模型资产。
+Follow the [installation instructions](EmbodiedAR/README.md#installation-and-startup) and the [model download guide](EmbodiedAR/smpl/data/vibe_data/README.md). The full service loads the neutral SMPL model, the auxiliary regressor and the S53 robot assets at startup.
 
-从 `kuavo/` 进入电脑端目录启动：
+From the repository root, run the following commands.
 
 ```bash
 cd EmbodiedAR
 bash start_web_viewer.sh
-# 也可使用当前 Python 环境直接运行：
+# Alternatively, use the current Python environment directly
 # python visualization/run_web_viewer_only.py
 ```
 
-电脑本机浏览器打开 [http://127.0.0.1:8081](http://127.0.0.1:8081)。同一局域网的其他设备可使用 `http://192.168.1.100:8081`，同样需替换为实际电脑地址。
+Open [http://127.0.0.1:8081](http://127.0.0.1:8081) on the computer. Other devices on the LAN can use `http://192.168.1.100:8081` with the computer's actual IP.
 
-**在 Web 页面点击“连接设备”才会启动机器人 TCP 和人体 UDP 监听。** 仅运行 Python 服务、尚未点击该按钮时，10086 端口不会因此自动就绪。8081 页面可访问也不代表设备数据通道已经连接。
+**Click 连接设备 (Connect devices) in the web UI to start the robot TCP and body UDP listeners.** Starting Python alone leaves port 10086 inactive. A working page on port 8081 confirms only that the HTTP service is reachable.
 
-## 5. 构建、进入 VR 并播放
+## 5. Build the VR app and play a motion
 
-1. Unity 切换为 Android 构建，保留以下场景及顺序：`LabAnchorStartup` → `AnchorCalibration` → `RobotKuavoInteractor`。按 [VR 安装说明](KuavoCon/README.md) 构建安装。
-2. 电脑端保持运行并已点击“连接设备”。启动 VR 应用，从启动场景完成或恢复实验室空间锚点，再进入主场景。
-3. 首次标定时，右手柄 A 键依次确认地面原点、方向点；方向点沿重建场景 X 轴正方向，离原点至少 25 厘米。详细操作和失败恢复见 [空间锚点使用说明](KuavoCon/docs/使用说明.md)。
-4. 等待机器人 TCP 连接。人体 UDP 发送还要求锚点和身体追踪状态有效；未准备好人体不等于机器人 TCP 必然无法连接。
-5. 在 Web 选择 `3dgs_registered.ply` 场景，加载 `sit_on_chair_corrected.json`。加载只预览首帧，点击播放后才发送机器人动作。
-6. 如果先离线播放、后连接 VR，请暂停再播放。断线重连后也需再次点击播放。
+1. Switch Unity to Android. Keep the scenes in this order, `LabAnchorStartup` → `AnchorCalibration` → `RobotKuavoInteractor`. Follow the [VR build instructions](KuavoCon/README.md#open-and-build-the-project) to install the app.
+2. Keep EmbodiedAR running with device listeners enabled. Start the VR app and create or restore the laboratory anchor from the startup scene before entering the main scene.
+3. For initial calibration, press **A** on the right controller to confirm the floor origin and then the direction marker. Place the marker at least **25 cm** from the origin along the reconstructed scene's positive X axis. See the [spatial anchor guide](KuavoCon/docs/spatial_anchor_guide.md) (Chinese) for calibration and recovery.
+4. Wait for the robot TCP connection. Body streaming over UDP also requires a valid anchor and body tracking state. Robot TCP can connect while body tracking is still unavailable.
+5. Prepare the [local demo files](EmbodiedAR/README.md#motion-demo). In the web UI, select `3dgs_registered.ply` and load `sit_on_chair_corrected.json`. Loading previews the first frame. Click Play to send robot motion.
+6. If you started playback offline and then connected VR, pause and resume playback. Click Play again after a disconnect and reconnect.
 
-## 6. 如需更改端口
+## 6. Change ports if needed
 
-建议先用默认配置。确需调整时，按下表成对修改；当前启动入口没有 `--host` / `--port` 命令行参数。
+Start with the defaults. If you need another port, update both ends as shown below. The current startup script has no `--host` or `--port` command-line options.
 
-| 端口 | 电脑端修改位置 | VR 端同步修改 |
+| Port | Computer | Headset |
 | --- | --- | --- |
-| Pico UDP 10086 | 环境变量 `PICO_TRACKER_PORT`，设置后重启 Python 服务 | Inspector 的 Target Port |
-| 机器人 TCP 10086 | `EmbodiedAR/visualization/backend/web_viewer_server.py` 中 `VR_TCP_PORT`，修改后重启 | Inspector 的 Port |
-| HTTP 8081 | `EmbodiedAR/visualization/run_web_viewer_only.py` 中 `web_port=8081` | VR 端无需改；浏览器访问新端口 |
+| Pico UDP 10086 | Set `PICO_TRACKER_PORT` and restart the Python service | Update Target Port in the Inspector |
+| Robot TCP 10086 | Change `VR_TCP_PORT` in `EmbodiedAR/visualization/backend/web_viewer_server.py` and restart | Update Port in the Inspector |
+| HTTP 8081 | Change `web_port=8081` in `EmbodiedAR/visualization/run_web_viewer_only.py` | No VR change. Use the new port in the browser. |
 
-例如只将人体 UDP 改为 10087（Bash）：
+For example, to move body tracking alone to UDP 10087, run this in Bash.
 
 ```bash
-# 在 EmbodiedAR/ 目录执行
+# Run from EmbodiedAR/
 PICO_TRACKER_PORT=10087 bash start_web_viewer.sh
 ```
 
-同时将 VR 的 **Target Port** 改成 `10087`，保存并重新构建。机器人 TCP 的 **Port** 仍为 `10086`。该环境变量只改变人体 UDP 接收，不改变 TCP 或 HTTP。
+Set **Target Port** on the headset side to `10087`, save the scene and rebuild. Leave the robot TCP **Port** at `10086`. The environment variable affects only body UDP reception. TCP and HTTP keep their current ports.
 
-## 7. 连接失败时检查
+## 7. Troubleshoot the connection
 
-| 现象 | 先检查 |
+| Symptom | What to check first |
 | --- | --- |
-| Web 页面打不开 | Python 启动日志、依赖/模型是否齐全、浏览器地址和 8081 端口 |
-| VR 连不上机器人 TCP | 两处 IP 是否为电脑实际地址、Web 是否点击连接、TCP Port、电脑防火墙 |
-| TCP 已连但机器人不动 | 是否加载并点击播放、VR 模型/关节初始化错误；中途连接时暂停再播放 |
-| 机器人正常但没有人体 | UDP Target Ip/Port、Send Json 是否关闭、锚点恢复和身体追踪状态 |
-| 两端都正常但位置偏移 | 实验室原点、方向点和场景配准；网络配置正确不代表真实空间已经对齐 |
-| 换网络后失联 | 电脑 IP 是否变化，旧 APK 是否仍保存旧 IP |
+| The web page will not open | Python startup logs, dependencies, required models, browser URL and port 8081 |
+| The headset cannot connect over TCP | Both IP settings, the Connect devices button, TCP Port and the computer's firewall |
+| TCP is connected but the robot is still | Load and play a motion. Check VR model and joint initialization errors. Pause and resume if VR connected mid-playback. |
+| The robot works but the body is missing | UDP Target Ip and Target Port, Send Json unchecked, anchor recovery and tracking state |
+| Both streams work but positions are offset | Laboratory origin, direction marker and scene registration. Network connectivity alone cannot establish spatial alignment. |
+| The connection fails after switching networks | Check for a changed computer IP and an old IP in the installed APK. |
 
-Linux 上可检查监听与状态接口：
+On Linux, check the listeners and status endpoints after clicking **连接设备**.
 
 ```bash
-# 以下监听检查应在 Web 点击“连接设备”之后进行
-ss -ltnp    # 查看 TCP 8081、10086
-ss -lunp   # 查看 UDP 10086（或你设置的端口）
+ss -ltnp    # TCP 8081 and 10086
+ss -lunp    # UDP 10086 or your configured port
 curl http://127.0.0.1:8081/api/vr/status
 curl http://127.0.0.1:8081/state
 ```
 
-`/api/vr/status` 中的 `vr` 字段提供 TCP 连接和传输诊断。人体信息在 `/state` 中查看。UDP 没有类似 TCP 的连接握手，仅看到监听端口不能证明已收到有效人体帧。
+The `vr` field in `/api/vr/status` reports TCP connection and transfer diagnostics. Check `/state` for body data. UDP has no TCP-style handshake, so a listening socket alone cannot confirm receipt of valid body frames.
 
-电脑防火墙需允许来自头显所在网络的 **TCP 10086** 和 **UDP 10086** 入站；更改端口后按新值配置。其他设备访问 Web 页面时还需允许 TCP 8081。无需为了联调开放公网端口或关闭整个防火墙。使用独立 Pico 接收器诊断时，不要让它与 Web 同时占用同一个 UDP 端口。
+Allow inbound **TCP 10086** and **UDP 10086** on the computer from the headset's network, using your configured ports if different. Allow TCP 8081 if other devices need the web page. Keep the firewall enabled and the ports off the public internet. When diagnosing with a standalone Pico receiver, avoid binding it and the web service to the same UDP port at the same time.
 
-## 更多文档与验证边界
+## Further reading and verification limits
 
-- [Web 项目说明](EmbodiedAR/README.md)
-- [VR 项目说明](KuavoCon/README.md)
-- [协议和坐标说明](docs/通信协议.md)
-- [Web 架构](EmbodiedAR/docs/architecture.md)
-- [VR 架构](KuavoCon/docs/architecture.md)
+- [EmbodiedAR web viewer](EmbodiedAR/README.md)
+- [KuavoCon VR client](KuavoCon/README.md)
+- [Protocol and coordinate conventions](docs/communication_protocol.md) (Chinese)
+- [Web architecture](EmbodiedAR/docs/architecture.md) (Chinese)
+- [VR architecture](KuavoCon/docs/architecture.md) (Chinese)
 
-以上配置位置已与当前源码和 Unity 场景核对。本次修改仅补充文档，没有更改现有 IP 或端口，也没有进行 Unity 构建、PICO 真机连接或空间配准验收。
+The settings above were checked against the source and Unity scene. This update leaves the IP addresses and ports unchanged. Verification did not include a Unity build, a connection to physical PICO hardware or a spatial registration test.
