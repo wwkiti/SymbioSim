@@ -1,6 +1,6 @@
 # 评估与反馈报告
 
-[English](README.md) | 简体中文 · [SymbioSim 首页](../../README_ZH.md) · [接入你的方法](../../README_ZH.md#6-接入你的方法--扩展指南)
+[English](README.md) | 简体中文 · [SymbioSim 首页](../../README.md) · [接入你的方法](../../README.md#6-接入你的方法--扩展指南)
 
 **状态 — 占位（Placeholder）。** [EmbodiedAR](../../EmbodiedAR/README_ZH.md#使用流程) 已支持可视化检查、录制和回放。自动评分和报告生成仍在规划中，尚无评估命令行工具。
 

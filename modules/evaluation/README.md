@@ -1,6 +1,6 @@
 # Evaluation and feedback reports
 
-English | [简体中文](README_ZH.md) · [SymbioSim Home](../../README.md) · [Add Your Method](../../README.md#6-add-your-method)
+English | [简体中文](README_ZH.md) · [SymbioSim Home](../../README_EN.md) · [Add Your Method](../../README_EN.md#6-add-your-method)
 
 **Status — Placeholder.** [EmbodiedAR](../../EmbodiedAR/README.md#using-the-viewer) supports visual inspection, recording and replay. Automated scoring and report generation are planned. There is no evaluation CLI yet.
 

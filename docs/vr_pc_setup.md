@@ -1,6 +1,6 @@
 # SymbioSim · Connecting EmbodiedAR and KuavoCon
 
-English | [简体中文](vr_pc_setup_zh.md) · [SymbioSim Home](../README.md)
+English | [简体中文](vr_pc_setup_zh.md) · [SymbioSim Home](../README_EN.md)
 
 SymbioSim connects two projects over a local network. This guide uses `SymbioSim/` for the repository root. Your local folder may have a different name, such as `Kuavo/`.
 
@@ -15,7 +15,7 @@ SymbioSim/
 
 **Set both VR destinations to the LAN IPv4 address of the computer running EmbodiedAR.** The web service listens for connections and needs no headset address. Replace the example `192.168.1.100` throughout this guide with your computer's address.
 
-Check [headset compatibility](../KuavoCon/README.md#device-compatibility) first. The full workflow requires PICO spatial anchors. Body capture also requires PICO Motion Tracker and 24-joint full-body tracking. This revision has not been verified on hardware.
+The AR client has been verified on physical PICO hardware. Check [headset compatibility](../KuavoCon/README.md#device-compatibility) before setup. The full workflow requires PICO spatial anchors. Body capture also requires PICO Motion Tracker and 24-joint full-body tracking.
 
 ## 1. Find the computer's LAN address
 
@@ -90,6 +90,8 @@ The component is attached to the S53 prefab instance in the main scene. Find it 
 
 Follow the [installation instructions](../EmbodiedAR/README.md#installation-and-startup) and the [model download guide](../EmbodiedAR/smpl/data/vibe_data/README.md). The full service loads the neutral SMPL model, the auxiliary regressor and the S53 robot assets at startup.
 
+The Git repository includes the [demo motion](../EmbodiedAR/README.md#motion-demo) at `EmbodiedAR/kuavo_s53_data/sit_on_chair.json` (207 KB). You can test playback after setup without a scene. Once the optional room scene is published, download `3dgs_registered.ply` from [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) and save it as `EmbodiedAR/scene/3dgs_registered.ply`. At about 393 MB, it exceeds GitHub’s 100 MB per-file limit for Git repositories.
+
 From the repository root, run the following commands.
 
 ```bash
@@ -109,7 +111,7 @@ Open [http://127.0.0.1:8081](http://127.0.0.1:8081) on the computer. Other devic
 2. Keep EmbodiedAR running with device listeners enabled. Start the VR app and create or restore the laboratory anchor from the startup scene before entering the main scene.
 3. For initial calibration, press **A** on the right controller to confirm the floor origin and then the direction marker. Place the marker at least **25 cm** from the origin along the reconstructed scene's positive X axis. See the [spatial anchor guide](../KuavoCon/docs/spatial_anchor_guide.md) (Chinese) for calibration and recovery.
 4. Wait for the robot TCP connection. Body streaming over UDP also requires a valid anchor and body tracking state. Robot TCP can connect while body tracking is still unavailable.
-5. Prepare the [local demo files](../EmbodiedAR/README.md#motion-demo). In the web UI, select `3dgs_registered.ply` and load `sit_on_chair_corrected.json`. Loading previews the first frame. Click Play to send robot motion.
+5. In the web UI, select `3dgs_registered.ply` if you downloaded it. Load `sit_on_chair.json` to preview the first frame. Click **Play** to send robot motion to the headset.
 6. If you started playback offline and then connected VR, pause and resume playback. Click Play again after a disconnect and reconnect.
 
 ## 6. Change ports if needed
@@ -163,4 +165,4 @@ Allow inbound **TCP 10086** and **UDP 10086** on the computer from the headset's
 - [Web architecture](../EmbodiedAR/docs/architecture.md) (Chinese)
 - [VR architecture](../KuavoCon/docs/architecture.md) (Chinese)
 
-The settings above were checked against the source and Unity scene. This update leaves the IP addresses and ports unchanged. Verification did not include a Unity build, a connection to physical PICO hardware or a spatial registration test.
+After connecting, follow the [coordinate system alignment workflow](../README_EN.md#4-coordinate-system-alignment--scene-registration) to check the scene scale, floor origin and heading in your lab.

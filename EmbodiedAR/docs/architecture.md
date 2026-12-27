@@ -55,7 +55,7 @@ SMPL 局部姿态与模型资产的兼容性由 `smpl_adapter.py`、`smpl_bind_c
 | GET | `/api/robot-motion/status`、`/api/vr/status` | 动作进度和 VR 传输诊断 |
 | GET | `/api/recording/status`、`/api/playback/status` | 录制与回放状态 |
 | POST | `/api/connect_devices`、`/api/stop` | 启停设备监听 |
-| POST | `/api/robot-motion/load` | `{"filename":"sit_on_chair_corrected.json"}`，加载后不自动播放 |
+| POST | `/api/robot-motion/load` | `{"filename":"sit_on_chair.json"}`，加载后不自动播放 |
 | POST | `/api/robot-motion/play`、`pause`、`stop` | 动作播放控制（后两者使用相同路径前缀） |
 | POST | `/api/robot-motion/seek`、`speed` | 分别传 `{"time":0.5}`、`{"speed":1}` |
 | POST | `/api/recording/start`、`/api/recording/stop` | 开始、停止录制 |

@@ -1,52 +1,51 @@
 <div align="center">
 
-# SymbioSim
+<h1><img src="docs/assets/symbiosim_icon.svg" width="32" height="32" alt="SymbioSim" align="absmiddle" /> SymbioSim</h1>
 
-**An AR platform and toolbox for humanoid robot research**<br>
-Inspect an interaction in the lab, then replay it from any angle in a browser.
+**面向人形机器人与具身智能研究的 AR 工具箱**
 
-English | [简体中文](README_ZH.md)
+简体中文 | [English](README_EN.md)
 
-[![Project Page](https://img.shields.io/badge/Project_Page-Live-0969da)](https://wwkiti.github.io/SymbioSim/) [![Paper — Coming Soon](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-citation) [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey)](#10-documentation--notices)
+[![项目主页](https://img.shields.io/badge/Project_Page-Live-3B6EA5)](https://wwkiti.github.io/SymbioSim/) [![SymBridge 论文 · SIGGRAPH Asia 2025](https://img.shields.io/badge/SymBridge-SIGGRAPH_Asia_2025-3B6EA5)](https://arxiv.org/abs/2502.07358) [![AG²aussian 论文 · ICCV 2025](https://img.shields.io/badge/AG%C2%B2aussian-ICCV_2025-3B6EA5)](https://arxiv.org/abs/2508.01740) [![许可证待定](https://img.shields.io/badge/License-TBD-lightgrey)](#9-详细文档与说明)
 
-[Quick Start](#3-quick-start) · [Web Viewer Walkthrough](#web-viewer-walkthrough) · [Architecture](#4-system-structure) · [Modules](#5-modules) · [Add Your Method](#6-add-your-method) · [Citation](#8-citation)
+[快速开始](#3-快速开始) · [坐标系对齐与场景配准](#4-坐标系对齐与场景配准) · [核心模块](#5-核心模块) · [接入你的方法](#6-接入你的方法--扩展指南) · [系统界面与功能介绍](#系统界面与功能介绍) · [引用说明](#8-引用说明)
 
 </div>
 
-## 1. Project Overview
+## 1. 项目概览
 
-When a humanoid sits down in AR, does it meet the real chair at the right height? SymbioSim brings the room scan, robot trajectory and human motion into a shared coordinate frame. Pause just before the robot sits and rotate the view to check how its hips line up with the seat.
+SymbioSim 是面向人形机器人与具身智能的增强现实（AR）人在环仿真与评估平台。平台将重建的三维场景、机器人运动轨迹和人体动作捕捉数据映射到同一世界坐标系，支持多视角回放、实时 AR 交互和算法评估。
 
-| PICO · AR passthrough | Web · 3DGS replay |
+| PICO · AR 透视 | Web · 3DGS 回放 |
 | :---: | :---: |
-| <img src="docs/assets/demo_ar_passthrough.jpg" width="460" alt="A researcher wearing a PICO headset and the corresponding view of a waving Kuavo S53 in the lab"> | <img src="docs/assets/demo_3dgs_replay.jpg" width="460" alt="An SMPL body and Kuavo S53 shaking hands in a reconstructed room"> |
-| A researcher waves to the virtual S53 in the lab. | A third-person replay of a human–robot handshake. |
+| <img src="docs/assets/demo_ar_passthrough.jpg" width="460" alt="佩戴 PICO 头显的研究者和透视画面中挥手的夸父 S53"> | <img src="docs/assets/demo_3dgs_replay.jpg" width="460" alt="在重建的房间里，SMPL 人体模型与夸父 S53 握手"> |
+| 研究者在实验室里与虚拟 S53 挥手打招呼。 | 从第三人称视角回看人和机器人握手的瞬间。 |
 
-**Try the prototype** with [EmbodiedAR](EmbodiedAR/README.md) on a PC, or build [KuavoCon](KuavoCon/README.md) from Unity source for PICO. The toolbox is being prepared for open-source release. The [research modules](#5-modules) describe how independent methods can share results and turn recorded trials into feedback for the next experiment.
+[EmbodiedAR](EmbodiedAR/README_ZH.md) 提供浏览器端的可视化、录制与回放功能，[KuavoCon](KuavoCon/README_ZH.md) 负责 PICO 端的空间定位与人体动捕。研究者可在[核心模块](#5-核心模块)中独立开发和测试重建、配准、动作生成与评估方法。
 
-## 2. Highlights
+## 2. 核心特性
 
-- **AR visualization** — Inspect a robot in the browser or place it in the laboratory through a PICO spatial anchor.
-- **Reconstruction** — View 3D Gaussian splatting (3DGS) scenes and meshes exported by your own pipeline.
-- **Alignment** — Match a pre-registered scene to the laboratory origin and heading using two floor markers.
-- **Robot interaction** — Play Kuavo S53 motion alongside live or recorded human movement.
-- **Evaluation and feedback** — Step through recordings, bookmark frames and export notes as JSON. Automated metrics and reports are planned.
-- **Extensible toolbox** — Develop and test one method independently, then share its outputs with other modules.
+- **AR 可视化** — 在浏览器中查看机器人，或通过 PICO 空间锚点将机器人放到实验室中。
+- **三维重建** — 加载自定义重建算法导出的三维高斯泼溅（3DGS）场景或网格。
+- **空间配准** — 用两个地面标记将已配准场景的原点、方向与实验室对应起来。
+- **机器人交互** — 同时查看夸父 S53 机器人动作与实时或录制的人体动作。
+- **评估与反馈** — 逐帧回看录制，标记关键时刻并导出 JSON 备注。自动指标计算和报告生成仍在规划中。
+- **可扩展工具箱** — 独立开发、测试一个方法，再将输出交给其他模块使用。
 
-## 3. Quick Start
+## 3. 快速开始
 
-**Do I need a VR headset? No.** Start in a browser on your PC. Only live headset interaction and body capture require PICO hardware.
+电脑浏览器可独立回放机器人动作。只有头显实时交互和人体动捕需要 PICO 设备。
 
-| I want to… | Start here | What I need |
+| 任务 | 入口 | 所需环境与数据 |
 | --- | --- | --- |
-| Inspect or replay a motion | [1. PC demo](#mode-1-pc-demo-without-a-headset) **Recommended** | Python, local model assets and a browser |
-| See the robot in AR and capture body motion | [2. PICO + PC](#mode-2-live-ar-and-full-body-capture) | PC setup, compatible headset and trackers for capture |
-| Load an example scene or my own data | [3. Scene and motion](#mode-3-example-3dgs-scene-and-custom-data) | PC setup and local PLY or S53 JSON files |
-| Integrate an algorithm | [4. Custom module](#mode-4-custom-module) | Your method and test inputs |
+| 查看或回放动作 | [1. 电脑离线演示](#模式-1-电脑离线演示) **推荐首次体验** | Python、本地模型和浏览器 |
+| 在 AR 中观察机器人并采集人体动作 | [2. PICO 与电脑联动](#模式-2-pico-实时-ar-与全身动捕) | 电脑端环境、兼容头显和动捕追踪器 |
+| 加载示例场景或自定义数据 | [3. 场景与动作](#模式-3-示例-3dgs-场景与自定义数据) | 电脑端环境和场景文件或 S53 JSON |
+| 接入自己的算法 | [4. 自定义模块](#模式-4-自定义模块) | 方法实现和测试输入 |
 
-### Mode 1. PC demo without a headset
+### 模式 1. 电脑离线演示
 
-Use Bash and Python 3.10. From the repository root, install the viewer dependencies. The web interface is prebuilt.
+Web 界面已预先构建。使用 Bash 和 Python 3.10，从仓库根目录安装依赖。
 
 ```bash
 cd EmbodiedAR
@@ -55,185 +54,181 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-**Before launching**, follow the [model guide](EmbodiedAR/smpl/data/vibe_data/README.md) and [asset checklist](EmbodiedAR/README.md#obtain-and-place-the-smpl-model). Even offline, startup requires a licensed `SMPL_NEUTRAL.pkl`, the separate `J_regressor_extra.npy` and the S53 URDF with all referenced STL meshes. These files are outside Git. Sources for the regressor and robot assets still need confirmation.
+**离线启动也需要本地模型。** 以下文件需在仓库之外另行获取。
 
-No recorded motion yet? [Generate and validate a two-second S53 motion](modules/robot/README.md#try-a-synthetic-motion) in the same directory. The format check works even before you have the models.
+- 按[模型下载说明](EmbodiedAR/smpl/data/vibe_data/README_ZH.md)接受 [SMPL 官方许可](https://smpl.is.tue.mpg.de/modellicense.html)，下载兼容的中性模型 `SMPL_NEUTRAL.pkl`。
+- 按[资产清单](EmbodiedAR/README_ZH.md#获取并放置-smpl-模型)另行准备辅助回归器 `J_regressor_extra.npy`、S53 的 URDF 文件及其引用的所有 STL 网格。
 
-With the models in place, run this in the same shell on a trusted network.
+模型就绪后，在受信任的网络环境中，用同一个终端启动查看器。
 
 ```bash
 bash start_web_viewer.sh
 ```
 
-Open [the local viewer](http://127.0.0.1:8081). For offline use, skip **连接设备** (Connect devices). Select `waist_demo.json` or your own S53 motion, click **加载** (Load) to preview frame 0, then press **▶** (Play). The [illustrated walkthrough](#web-viewer-walkthrough) shows how to add a room and review a recording.
+打开[本地查看器](http://127.0.0.1:8081)，无需连接设备。在**控制 → 机器人动作**中选择仓库自带的 `sit_on_chair.json`，点击**加载**预览第 0 帧，再点击 **▶ 播放**。仅回放动作无需下载场景。如需查看完整房间，请按[模式 3](#模式-3-示例-3dgs-场景与自定义数据)加载示例场景。
 
-### Mode 2. Live AR and full-body capture
+**可选的格式检查。** 开发自定义动作脚本时，可参考[合成动作示例](modules/robot/README_ZH.md#试用合成动作)，在没有模型文件的情况下验证 S53 动作格式。
 
-1. Check [device compatibility](KuavoCon/README.md#device-compatibility). The target is PICO 4 Ultra with spatial anchors. Full-body capture needs calibrated PICO Motion Trackers and 24-joint tracking.
-2. Follow the [PC–PICO setup guide](docs/vr_pc_setup.md) to configure, build and install KuavoCon.
-3. Start EmbodiedAR as in Mode 1, click **连接设备**, then launch the headset app and create or restore the laboratory anchor.
-4. After the robot connects, play an S53 motion. Check human tracking separately and record a trial for review.
+### 模式 2. PICO 实时 AR 与全身动捕
 
-### Mode 3. Example 3DGS scene and custom data
+1. 核对[设备兼容性](KuavoCon/README_ZH.md#设备兼容性)。项目面向支持空间锚点的 PICO 4 Ultra，全身动捕还需已标定的 PICO Motion Tracker 和 24 关节追踪模式。
+2. 按[电脑与 PICO 连接指南](docs/vr_pc_setup_zh.md)配置、构建并安装 KuavoCon。
+3. 按模式 1 启动 EmbodiedAR，点击**连接设备**，再启动头显应用，按[坐标系对齐与场景配准](#4-坐标系对齐与场景配准)中的步骤创建或恢复实验室锚点。
+4. 机器人连接后播放 S53 动作。单独确认人体追踪是否有效，录制一次交互以便回看。
 
-Supply authorized files locally. **Neither example is included in Git.** Create the directories under `EmbodiedAR/` if needed.
+### 模式 3. 示例 3DGS 场景与自定义数据
 
-| Example path | In the viewer |
-| --- | --- |
-| `scene/3dgs_registered.ply` | Refresh **场景与显示** (Scene and display), select the scene and wait for it to load. |
-| `kuavo_s53_data/sit_on_chair_corrected.json` | Select the motion, click Load, check the first pose against the chair and press Play. |
+**示例动作随 Git 仓库提供。** 示例场景超过 GitHub 的 100 MB 单文件限制，需单独下载。
 
-Use your own filenames in the same directories. Register the scene in advance and follow the [S53 frame format](docs/communication_protocol.md#动作文件) (Chinese). The viewer uses the supplied coordinates. See the [motion demo](EmbodiedAR/README.md#motion-demo) for playback limits.
+| 文件路径（相对于仓库根目录） | 获取方式 | 查看器操作 |
+| --- | --- | --- |
+| `EmbodiedAR/kuavo_s53_data/sit_on_chair.json`（约 207 KB） | 克隆仓库后即可加载 | 在**机器人动作**中选择文件，点击**加载**，再点击 **▶ 播放**。 |
+| `EmbodiedAR/scene/3dgs_registered.ply`（约 393 MB） | 场景发布后，从 [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) 下载并保存到左列路径，目录不存在时请先创建 | 在**场景与显示**中刷新列表，选择场景并等待加载完成。 |
 
-### Mode 4. Custom module
+**自定义数据。** 查看器直接使用文件中的坐标。将[已配准的场景](#4-坐标系对齐与场景配准)（`.ply`、`.splat`、`.spz` 或 `.ksplat`）放入 `EmbodiedAR/scene/`，将符合 [S53 帧格式](docs/communication_protocol.md#动作文件)的动作放入 `EmbodiedAR/kuavo_s53_data/`。回放限制见[实测演示](EmbodiedAR/README_ZH.md#实测演示)。
 
-Go to [Add Your Method](#6-add-your-method). You can test a reconstruction, alignment, robot or evaluation method without starting either viewer.
+### 模式 4. 自定义模块
 
-## 4. System Structure
+按[接入你的方法](#6-接入你的方法--扩展指南)中的步骤独立测试重建、配准、动作生成或评估方法，无需启动 Web 或头显客户端。
 
-![Proposed SymbioSim architecture linking real-world capture, AR synchronization, simulation and feedback across trials](docs/assets/architecture_en.png)
+## 4. 坐标系对齐与场景配准
 
-**Proposed platform architecture.** The **EmbodiedAR** web viewer and recording tools are available, along with **KuavoCon** Unity source for PICO. Hardware validation is pending. The `modules/*` folders are placeholders for standalone tools, with alignment integration underway. USD export, Isaac Sim integration and the policy learning loop are planned.
+场景和 S53 动作共用一个世界坐标系。示例场景已完成配准，可直接在浏览器中回放。自定义场景需先完成第 1 步。使用 PICO 时，还需按第 2 至 4 步将场景对齐到实验室。
 
-<details>
-<summary>Repository layout and implementation status</summary>
+1. **在电脑上预配准场景。** 加载场景前，可用 [SuperSplat Editor](https://superspl.at/editor) 在浏览器中清理、裁剪导出的 3DGS `.ply` 场景，通过平移、旋转和缩放完成预配准。也可以使用自己的配准工具。保存时采用以米为单位、Z 轴向上的右手坐标系，原点与实验室地面原点标记重合，`+X` 指向方向标记。
+2. **准备地面标记。** 在实验室地面固定原点标记，沿重建场景的 `+X` 方向放置方向标记，两点相距至少 **25 厘米**。朝向由这两点确定，与头显朝向无关。
+3. **首次在 PICO 上进行两点标定。** 从 `LabAnchorStartup` 启动，允许访问空间数据。若尚无锚点，程序会进入 `AnchorCalibration`。
+   - 先松开按键，用右手柄射线对准原点标记，按 **A** 确认。
+   - 再对准方向标记，按 **A** 确认。确认方向前可按右手柄 **B** 重选原点。
+   - 等待锚点保存。程序会返回 `LabAnchorStartup` 重新定位，成功后自动进入 `RobotKuavoInteractor`。
+4. **日常恢复与重新标定。** 之后每次启动时，程序都会尝试自动恢复锚点。
+   - **恢复失败时**，环顾四周，按右手柄 **A** 重试。定位服务就绪且查询结束后，也可按右手柄 **B** 重新标定。
+   - **在主场景中**，同时按住**左手柄 X + 右手柄 A** 持续 **5 秒**，即可重新标定。若锚点查询仍在进行，请继续按住直至进入标定界面。
+   - **取消重新标定时**，若有有效的锚点记录，可在选点期间按左手柄 **Y**，程序会尝试恢复原锚点。
+
+Web 端发送 S53 动作时，将世界位置 `[x, y, z]` 转换为 Unity 的 `[-y, z, x]`，因此世界 `+X` 对应 Unity `+Z`。场景文件保留世界坐标，Unity 接收端无需重复转换。
+
+[查看 PICO AR 透视实拍](docs/assets/demo_ar_passthrough.jpg) · [空间锚点使用说明](KuavoCon/docs/spatial_anchor_guide.md) · [通信协议与坐标转换](docs/communication_protocol.md)
+
+<!-- TODO: 补充 PICO 端空间锚点标定界面真实截图，存为 docs/assets/ar_anchor_calibration.png 后在此插入。 -->
+
+## 5. 核心模块
+
+**EmbodiedAR 是可视化与评估前端**，用于检查和回放实验结果。重建、配准和动作生成均可独立运行，无需封装到 EmbodiedAR 中。
+
+| 模块 | 职责 | 当前进展 |
+| --- | --- | --- |
+| [三维重建](modules/reconstruction/README_ZH.md) | 从相机数据导出 3DGS 场景或三角网格 | 已为导出工具预留目录 |
+| [空间配准](modules/alignment/README_ZH.md) | 根据场景和标记点输出配准场景与坐标变换 | 工具箱集成中，头显标定已在 KuavoCon 实现 |
+| [机器人](modules/robot/README_ZH.md) | 根据机器人模型和任务生成运动轨迹 | 动作生成待接入，两端已有 S53 回放功能 |
+| [评估](modules/evaluation/README_ZH.md) | 将实验记录和参考数据转为指标、失败案例和反馈 | 已提出报告格式草案 |
+| [Web 演示 · EmbodiedAR](EmbodiedAR/README_ZH.md) | 查看场景与动作，录制和回放实验 | 备齐本地资产后可用 |
+| [AR/VR 客户端 · KuavoCon](KuavoCon/README_ZH.md) | 实验室锚点定位与人体动捕推流 | Unity 源码已提供，AR 端已完成 PICO 真机验收 |
+
+## 6. 接入你的方法 / 扩展指南
+
+1. **选择目录。** 根据[模块表](#5-核心模块)新建 `modules/<module>/<method>/`，附上独立 README、依赖、示例输入、运行命令和测试。受限数据保留在本地。
+2. **写清输入输出。** 场景需注明单位、轴向、尺度和变换方向。轨迹需注明机器人型号、关节顺序和时间基准。查看器已支持配准后的 PLY 和 [S53 JSON](modules/robot/README_ZH.md#现有-s53-回放格式)。
+3. **做一次对照实验。** 固定输入、标定参数和方法版本，独立运行方法与测试，再与基线对比。需要时可在 EmbodiedAR 中回放结果。
+
+**【规划中的接口示意】** 当前尚无统一运行器或自动报告生成工具。
 
 ```text
-SymbioSim/
-|-- modules/
-|   |-- reconstruction/   [Placeholder]    3DGS and mesh export
-|   |-- alignment/        [In integration] Spatial registration
-|   |-- robot/            [Placeholder]    Embodiments and motion generation
-|   `-- evaluation/       [Placeholder]    Metrics and feedback reports
-|-- EmbodiedAR/           [Available]      Web demo and recording
-|-- KuavoCon/             [Source]         Unity client for PICO
-`-- docs/                 [Available]      Setup guides and shared protocol
+方法（输入，配置） -> 结果 + 运行记录
+评估（结果，参考数据，运行记录） -> 指标 + 失败案例 + 改进建议
+```
+
+在[示例报告](modules/evaluation/README_ZH.md)中，椅背标记点的假设误差为 4 厘米，超过 3 厘米的阈值。可先检查场景尺度和 `+X` 方向标记，每次只调整一项设置，用同一组标记点重新评估并逐点比较误差。
+
+## 7. 示例展示
+
+### 系统界面与功能介绍
+
+以下以 S53 落座为例，介绍如何在科研时空评测台中切换视角、逐帧检查机器人与椅面的接触、标记关键帧并导出评测备注。
+
+#### 1. 科研时空评测台
+
+工作台采用 Radix Themes 和冰川灰蓝（Glacier Slate Blue）配色。点击截图可查看原图。
+
+[![夸父 S53 坐在重建房间的椅子上，顶部显示场景和动作，底部时间轴上有三个菱形标记](docs/assets/web_ui_workbench.png)](docs/assets/web_ui_workbench.png)
+
+- **顶部状态栏**显示 SymbioSim 徽标、当前场景和轨道文件名。**PC Web ⇄ PICO** 分别显示机器人动作下发（**TCP**）和人体追踪数据接收（**UDP**）两条链路的状态，点击可打开设备连接设置。
+- **视角切换器**提供**自由 / 机器人 / 真人**三种视角。自由视角下，左键拖动旋转、右键拖动平移、滚轮缩放。机器人和真人视角分别需要对应的姿态数据。按 `H` 进入或退出纯净视图，点击月亮或太阳图标切换浅色（Glacier Light）与深色（Glacier Dark）主题。
+- **底部通栏时间轴**自动跟随已加载的 S53 动作或当前回放轨道。沿刻度尺拖动定位，对照等宽时间码和帧计数器查看进度。按 `Space` 播放或暂停，按 `←` 或 `→` 每次后退或前进一帧（1/30 秒）。点击倍速按钮可在 **0.5× / 1× / 2×** 之间循环切换。
+- 点击右下角的实时帧率（图中为 **60 FPS**）打开**系统性能**，查看最近 60 秒的页面帧率曲线和运行时长，再展开**运行日志**排查问题。
+
+#### 2. 控制台
+
+[![左侧控制台显示设备连接、sit_on_chair.json 和已配准场景，顶部状态栏和底部时间轴完整可见](docs/assets/web_ui_control.png)](docs/assets/web_ui_control.png)
+
+鼠标移到**屏幕左边缘**即可展开控制台，点击底栏的**控制**可将它固定在左侧。桌面端会为控制台留出空间，顶部状态栏和底部时间轴均不受遮挡。按 `Esc` 收起。
+
+1. **设备连接**。电脑离线查看时保持关闭。需要实时联动时点击**连接设备**，分别检查 TCP 和 UDP 状态，结束后点击**停止**关闭监听。
+2. **机器人动作**。在 `EmbodiedAR/kuavo_s53_data/` 中选择 S53 JSON 动作文件，点击**加载**预览第 0 帧，再点击 **▶** 播放。需要同步到 VR 时，请先连接头显。
+3. **场景与显示**。刷新 `EmbodiedAR/scene/` 下的文件列表，选择已配准的 3DGS 场景（如 `3dgs_registered.ply`）、`.splat`、`.spz`、`.ksplat` 文件或 PLY 三角网格。切换**显示三维场景**，对比有无房间背景时的姿态，地面网格始终可见。
+
+#### 3. 评测标记与 JSON 导出
+
+[![评测标记浮层列出 1.4 秒、2.7 秒和 5.3 秒的标签、备注、跳转入口和导出 JSON 按钮](docs/assets/web_ui_bookmarks.png)](docs/assets/web_ui_bookmarks.png)
+
+在 S53 即将落座时暂停，按 `M` 或点击**标记**，在时间轴上添加菱形标记。打开**标记列表**，选择**高度偏差**、**接触检查**、**姿态抖动**或**待复核**等标签并填写备注。点击菱形标记或列表中的时间码，即可跳回对应帧。例如，点击图中 **2.7 秒**的标记，转到侧面检查髋部与椅面的位置关系。
+
+浏览器按轨道类型和文件名在本地保存标记。点击**导出 JSON**，即可下载 `<filename>.marks.json`，其中包含场景、轨道、时间（秒）、帧号、标签和备注。
+
+#### 4. 录制与回放
+
+[![深色主题下打开录制与回放，底部已切换到回放轨道，画面暂停在 3.8 秒](docs/assets/web_ui_record_replay.png)](docs/assets/web_ui_record_replay.png)
+
+确认人体追踪和机器人动作都有数据后，打开**录制与回放**，点击**开始录制**记录人机交互。点击**结束录制**，等待保存完成。
+
+选中 `Recording-<timestamp>.json.gz`，点击**打开回放**。底部时间轴自动切换到回放轨道，进度和倍速可独立调节。浅色和深色主题下均可用 **0.5×** 慢放，观察落座时双脚是否保持着地。点击**退出回放**，即可继续控制已加载的 S53 动作。
+
+#### 快捷键
+
+| `Space` | `←` / `→` | `M` | `H` | `Esc` |
+| --- | --- | --- | --- | --- |
+| 播放或暂停 | 后退或前进一帧 | 添加标记 | 切换纯净视图 | 跳过开场，或依次关闭浮层、收起控制台 |
+
+编辑输入框、使用下拉框或打开对话框时，工作台快捷键暂停响应。
+
+以上截图来自本地查看器，展示了重建场景中的 S53 动作播放与录制回放。
+
+- [项目主页](https://wwkiti.github.io/SymbioSim/)提供人机握手、搬箱和三维回放的完整演示视频。
+- [评估报告示例](modules/evaluation/README_ZH.md)展示了如何用 JSON 记录配准误差、阈值和改进建议。
+
+## 8. 引用说明
+
+- **SymBridge**（SIGGRAPH Asia 2025）· [arXiv](https://arxiv.org/abs/2502.07358) · [项目主页](https://irc-vitahome.github.io/SymBridge/)
+- **AG²aussian**（ICCV 2025）· [arXiv](https://arxiv.org/abs/2508.01740) · [代码](https://github.com/DyllanElliia/AGGaussian)
+
+<details>
+<summary>展开 BibTeX</summary>
+
+```bibtex
+@inproceedings{chen2025symbridge,
+  title = {SymBridge: A Human-in-the-Loop Cyber-Physical Interactive System for Adaptive Human-Robot Symbiosis},
+  author = {Haoran Chen and Yiteng Xu and Yiming Ren and Yaoqin Ye and Xinran Li and Ning Ding and Yuxuan Wu and Yaoze Liu and Peishan Cong and Ziyi Wang and Bushi Liu and Yuhan Chen and Zhiyang Dou and Xiaokun Leng and Manyi Li and Yuexin Ma and Changhe Tu},
+  booktitle = {SIGGRAPH Asia 2025 Conference Papers},
+  year = {2025}
+}
+
+@inproceedings{Wang_2025_ICCV,
+  title = {{AG$^2$aussian}: Anchor-Graph Structured Gaussian Splatting for Instance-Level 3D Scene Understanding and Editing},
+  author = {Wang, Zhaonan and Li, Manyi and Tu, Changhe},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year = {2025},
+  pages = {26806--26816}
+}
 ```
 
 </details>
 
-## 5. Modules
+## 9. 详细文档与说明
 
-**EmbodiedAR is the visualization and evaluation frontend.** It lets you inspect and replay results. You can run your reconstruction, alignment and motion generation methods independently of it.
+- [电脑与 PICO 连接及排查指南](docs/vr_pc_setup_zh.md) · [English](docs/vr_pc_setup.md) · [统一通信协议](docs/communication_protocol.md)
+- [EmbodiedAR 安装说明](EmbodiedAR/README_ZH.md) · [SMPL 模型下载说明](EmbodiedAR/smpl/data/vibe_data/README_ZH.md)
+- [KuavoCon 构建与兼容性](KuavoCon/README_ZH.md) · [空间锚点使用说明](KuavoCon/docs/spatial_anchor_guide.md)
 
-| Module | Responsibility | Current status |
-| --- | --- | --- |
-| [Reconstruction](modules/reconstruction/README.md) | Camera data to a 3DGS scene or triangle mesh | Placeholder for exporters |
-| [Alignment](modules/alignment/README.md) | Scene and landmarks to a registered scene and transform | Toolkit in integration. Headset calibration lives in KuavoCon. |
-| [Robot](modules/robot/README.md) | Robot model and task to a motion trajectory | Generation planned. S53 playback exists in both clients. |
-| [Evaluation](modules/evaluation/README.md) | Trials and references to metrics, failure cases and feedback | Report format proposed |
-| [Web demo · EmbodiedAR](EmbodiedAR/README.md) | Inspect scenes and motion, record and replay sessions | Available with local assets |
-| [AR/VR client · KuavoCon](KuavoCon/README.md) | Anchor the robot in the lab and stream body tracking | Unity source available. Hardware verification pending. |
+**项目许可证待定（TBD）。** 第三方代码、模型和数据遵循各自的许可条款。
 
-## 6. Add Your Method
-
-1. **Choose a folder** in the [module table](#5-modules). Add `modules/<module>/<method>/` with its own README, dependencies, example input, run command and tests. Keep restricted data local.
-2. **Document the handoff.** For a scene, specify units, axes, scale and transform direction. For a trajectory, specify the robot, joint order and time base. The viewer already accepts registered PLY and [S53 JSON](modules/robot/README.md#existing-s53-playback-format).
-3. **Run a controlled test.** Pin the input, calibration and method version. Run your method and its tests independently. Compare against a baseline and optionally replay the result in EmbodiedAR.
-
-**[Planned / Example Interface]** The following describes the intended workflow. The repository does not yet provide a shared runner or report generator.
-
-```text
-method(input, config) -> output + run metadata
-evaluate(output, reference, metadata) -> metrics + failed cases + feedback
-```
-
-For example, if a chair landmark exceeds the distance threshold in the [sample report](modules/evaluation/README.md), check scale and heading, change one setting and rerun on the same landmarks. Compare the reports to see which errors decreased.
-
-## 7. Examples
-
-### Web Viewer Walkthrough
-
-When does the S53 first touch the seat? Use the Radix Themes workbench in Glacier Slate Blue to find that frame, check it from another angle and share a note. Select a screenshot to see it at full size.
-
-#### 1. Spatio-temporal workbench
-
-[![Kuavo S53 seated in a reconstructed room, with the scene and motion above and three diamond bookmarks on the timeline below](docs/assets/web_ui_workbench.png)](docs/assets/web_ui_workbench.png)
-
-- **Telemetry bar.** The official SymbioSim badge sits beside the active scene and track chips. **PC Web ⇄ PICO** shows the **TCP** robot stream and **UDP** body tracking separately. Click it to open device settings.
-- **View.** Switch between **自由** (Free), **机器人** (Robot) and **真人** (Human) when pose data is available. In Free view, drag to orbit, right-drag to pan and scroll to zoom. Press `H` to toggle Pure View. Use the moon or sun icon to switch between Glacier Light and Glacier Dark.
-- **Timeline.** The full-width timeline follows the loaded S53 motion or the active replay. Drag along the ruler to seek and read the timecode and frame counter in tabular digits. Press `Space` to play or pause, step one frame (1/30 s) with `←` or `→`, and click the speed button to cycle through **0.5× / 1× / 2×**.
-- **Performance & Runtime Log.** Click the live FPS reading (**60 FPS** here) to see the last 60 seconds of browser frame rates, check uptime and expand **运行日志**.
-
-#### 2. Configuration drawer
-
-[![The Control drawer beside the top bar and timeline, showing device connections, sit_on_chair.json and the registered scene](docs/assets/web_ui_control.png)](docs/assets/web_ui_control.png)
-
-Hover over the **left edge** to open the drawer, or click **控制** on the bottom bar to keep it open. On desktop, the top bar and timeline stay visible beside it. Press `Esc` to collapse it.
-
-1. **Device Connection (设备连接).** Leave devices off for offline PC viewing. For live use, click **连接设备**, check the TCP and UDP indicators and use **停止** to stop the listeners.
-2. **S53 Motion (机器人动作).** Select a JSON file from `EmbodiedAR/kuavo_s53_data/` and click **加载** to preview frame 0. Press **▶** to play. For VR playback, connect the headset first.
-3. **Scene & Display (场景与显示).** Refresh the list for `EmbodiedAR/scene/` and choose a registered 3DGS scene such as `3dgs_registered.ply`, a `.splat`, `.spz` or `.ksplat` file, or a PLY triangle mesh. Toggle **显示三维场景** to compare the pose with and without the room. The grid stays visible.
-
-#### 3. Evaluation bookmarks & JSON export
-
-[![Evaluation bookmarks at 1.4, 2.7 and 5.3 seconds with editable tags, notes, jump controls and JSON export](docs/assets/web_ui_bookmarks.png)](docs/assets/web_ui_bookmarks.png)
-
-Pause near the seat and press `M` or click **标记** to pin a diamond on the timeline. Open **标记列表** and choose a tag such as **高度偏差** (height error), **接触检查** (contact check), **姿态抖动** (pose jitter) or **待复核** (needs review). Add a note, then click the diamond or its timecode to revisit that frame. In the example, jump to **2.7 s** to check seat contact from the side.
-
-The browser stores bookmarks locally by track type and filename. Click **导出 JSON** to download `<filename>.marks.json` with the scene, track, time in seconds, frame, tag and note.
-
-#### 4. Dark theme · Record & Replay
-
-[![Glacier Dark with Record and Replay open and the bottom replay track paused at 3.8 seconds](docs/assets/web_ui_record_replay.png)](docs/assets/web_ui_record_replay.png)
-
-With body tracking and robot motion active, open **录制与回放**. Click **开始录制** to record a human–robot trial. Click **结束录制** and wait for the file to finish saving.
-
-Select `Recording-<timestamp>.json.gz` and click **打开回放**. The bottom timeline switches to the replay track, with independent scrubbing and speed. Try **0.5×** in either theme to check whether both feet stay on the floor. Click **退出回放** to return to the loaded S53 motion.
-
-#### Keyboard Shortcuts
-
-| `Space` | `←` / `→` | `M` | `H` | `Esc` |
-| --- | --- | --- | --- | --- |
-| Play / pause | Step back / forward one frame | Add bookmark | Toggle Pure View | Skip opening or dismiss popover, then drawer |
-
-Shortcuts pause while you edit a field or use a dialog.
-
-> [!NOTE]
-> We captured these views on an RTX 4090 using `sit_on_chair.json` and a robot-only recording. The scene, motion and recording are outside Git. Physical PICO tracking and alignment remain unverified.
-
-### More examples
-
-Watch prototype demo videos of a human–robot handshake, box lifting and 3D replay on the [Project Page](https://wwkiti.github.io/SymbioSim/).
-
-| Example | Available now | Showcase status |
-| --- | --- | --- |
-| S53 sitting in a reconstructed room | [Scene and motion walkthrough](#mode-3-example-3dgs-scene-and-custom-data) | Video pending |
-| Live human and robot motion | [PICO workflow](#mode-2-live-ar-and-full-body-capture) · [Prototype views](#1-project-overview) | Hardware verification pending |
-| Registration error | [Illustrative JSON report](modules/evaluation/README.md) | Measured report pending |
-
-## 8. Citation
-
-**[To be updated]** These BibTeX templates reserve entries for Haoran's paper and the SymbioSim toolbox. Publication details are pending.
-
-```bibtex
-@misc{haoran_paper,
-  author = {[To be updated]},
-  title  = {[To be updated]},
-  year   = {[To be updated]}
-}
-
-@software{symbiosim,
-  title  = {{SymbioSim}},
-  author = {[To be updated]},
-  year   = {[To be updated]},
-  url    = {https://github.com/wwkiti/SymbioSim}
-}
-```
-
-## 9. Roadmap
-
-- [x] **Phase 1** · Provide the web viewer, S53 replay, PICO client source and bilingual setup guides.
-- [ ] **Phase 2** · Integrate reconstruction, registration and motion generation methods with reproducible tests.
-- [ ] **Phase 3** · Validate anchors and full-body capture on hardware, then publish benchmark inputs and structured feedback reports.
-- [ ] **Ongoing maintenance** · Version interfaces, run regression tests and keep bilingual examples and asset notices in sync.
-
-## 10. Documentation & Notices
-
-- [PC–PICO setup and troubleshooting](docs/vr_pc_setup.md) · [简体中文](docs/vr_pc_setup_zh.md) · [Communication protocol](docs/communication_protocol.md) (Chinese)
-- [EmbodiedAR installation](EmbodiedAR/README.md) · [SMPL model guide](EmbodiedAR/smpl/data/vibe_data/README.md)
-- [KuavoCon build and compatibility](KuavoCon/README.md) · [Spatial anchor guide](KuavoCon/docs/spatial_anchor_guide.md) (Chinese)
-
-**License: TBD.** Open-source release terms are pending. Third-party code, models and datasets retain their own terms.
-
-**Verification limits.** This revision has not been built in Unity or validated on physical PICO hardware. Anchor recovery and real-world alignment remain unverified. Demo trajectories are for visualization only. Never send them to a physical robot.
+**安全提示。** 演示轨迹仅用于可视化，请勿作为实体机器人控制指令。

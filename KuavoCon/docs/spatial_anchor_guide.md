@@ -57,4 +57,4 @@ KuavoCon · [English](../README.md) | [简体中文](../README_ZH.md)
 ## 构建与验证
 
 - Unity 构建场景顺序应为 `LabAnchorStartup`、`AnchorCalibration`、`RobotKuavoInteractor`；应从启动场景开始，而不是直接启动主场景。锚点流程需要在 PICO Android 真机上运行，Unity 编辑器中的模拟不能验证锚点恢复。
-- 本次整理未运行 Unity 编译、完整构建及 PICO 真机测试。使用前需要实测标定界面、手柄射线、锚点保存与重启恢复，以及机器人和动捕数据的实际对齐精度；动捕速度字段也需单独验证。
+- AR 端已完成 PICO 真机验收。每次更换实验室或重新配准场景后，请检查锚点能否在重启后恢复，并实测机器人和动捕数据的对齐精度。若使用动捕速度字段，请单独验证。

@@ -1,6 +1,6 @@
 # 三维环境重建
 
-[English](README.md) | 简体中文 · [SymbioSim 首页](../../README_ZH.md) · [接入你的方法](../../README_ZH.md#6-接入你的方法--扩展指南)
+[English](README.md) | 简体中文 · [SymbioSim 首页](../../README.md) · [接入你的方法](../../README.md#6-接入你的方法--扩展指南)
 
 **状态 — 占位（Placeholder）。** 此目录预留给重建方法，尚未提供训练、导出脚本或命令行工具。
 

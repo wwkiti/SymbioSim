@@ -1,6 +1,6 @@
 # Robot models and motion generation
 
-English | [简体中文](README_ZH.md) · [SymbioSim Home](../../README.md) · [Add Your Method](../../README.md#6-add-your-method)
+English | [简体中文](README_ZH.md) · [SymbioSim Home](../../README_EN.md) · [Add Your Method](../../README_EN.md#6-add-your-method)
 
 **Status — Placeholder with partial runtime support.** [EmbodiedAR](../../EmbodiedAR/README.md) loads and plays Kuavo S53 trajectories. [KuavoCon](../../KuavoCon/README.md) displays them in the headset. This directory has no motion generator, trained policy or hardware controller.
 

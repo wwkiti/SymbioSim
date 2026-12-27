@@ -2,11 +2,11 @@
 
 [English](README.md) | 简体中文
 
-[SymbioSim 首页](../README_ZH.md) · [安装与启动](#安装与启动) · [系统界面与功能介绍](#系统界面与功能介绍) · [电脑与 PICO 连接配置](../docs/vr_pc_setup_zh.md)
+[SymbioSim 首页](../README.md) · [安装与启动](#安装与启动) · [系统界面与功能介绍](#系统界面与功能介绍) · [电脑与 PICO 连接配置](../docs/vr_pc_setup_zh.md)
 
 EmbodiedAR 是面向人体与机器人动作观察、记录和 VR 联动的 Web 可视化工具。它接收 Pico 全身骨骼数据，生成 SMPL 人体网格，在浏览器中展示 Kuavo S53 机器人、人体及场景，并支持 S53 动作播放、录制回放和向 VR 发送动作。
 
-**发布状态：源码整理阶段，项目许可证待定。** 演示场景和动作需在本地另行准备，Git 仓库不包含这些文件。SMPL 参数由使用者从官方取得。第三方组件遵循各自许可证，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。
+**项目许可证待定。** 第三方组件遵循各自的许可证，详见[第三方说明](THIRD_PARTY_NOTICES.md)。
 
 ## 功能
 
@@ -31,11 +31,11 @@ python -m pip install -r requirements.txt
 
 ### 获取并放置 SMPL 模型
 
-模型文件已从当前目录移除，下载说明也放在 [模型原目录](smpl/data/vibe_data/README_ZH.md)。另见 [SMPL 代码与模型](smpl/README_ZH.md)。
+仓库不包含 SMPL 模型参数。请参阅[模型下载说明](smpl/data/vibe_data/README_ZH.md)和 [SMPL 代码与模型](smpl/README_ZH.md)。
 
 1. 打开 [SMPL 官方网站](https://smpl.is.tue.mpg.de/)，注册并登录，接受相应许可后进入 Downloads 下载模型；[官方许可说明](https://smpl.is.tue.mpg.de/modellicense.html)。
 2. 准备兼容的中性模型，放到项目根目录下的 `smpl/data/vibe_data/SMPL_NEUTRAL.pkl`。默认查看器只使用中性模型；`SMPL_MALE.pkl` 和 `SMPL_FEMALE.pkl` 可选。
-3. 单独准备辅助回归器 `smpl/data/vibe_data/J_regressor_extra.npy`，不要假设官方模型下载包已包含它。其来源与兼容版本仍待维护者补充。
+3. 单独准备辅助回归器 `smpl/data/vibe_data/J_regressor_extra.npy`。官方模型包可能不包含该文件，其来源与兼容版本尚未确认。
 4. 准备 `robot/kuavos53/urdf/biped_s53.urdf` 及其引用的 `robot/kuavos53/meshes/*.STL`。
 
 ```text
@@ -46,7 +46,7 @@ smpl/data/vibe_data/
 └── SMPL_FEMALE.pkl        # 可选
 ```
 
-模型下载包的文件名可能不同，须核对类型及格式；当前尚未验证最新官方模型与本项目的兼容性。SMPL 参数文件不作为项目公开分发内容。本地已有文件可继续用于开发，最后手动打包时需排除它们。详细要求见 [资产准备说明](docs/assets.md#smpl-下载说明)。
+模型下载包的文件名可能不同，请核对模型类型和格式。当前尚未验证最新官方模型与本项目的兼容性。详细要求见[资产准备说明](docs/assets.md#smpl-下载说明)。
 
 安装依赖后，按 [资产准备说明](docs/assets.md) 放置自行取得授权的 SMPL 模型、辅助回归器及 S53 URDF/STL。**完整后端启动时就会加载人体模型和机器人模型；仅安装 Python 依赖不能启动完整查看器。** 场景、实测动作和历史录制则是可选项。
 
@@ -66,7 +66,7 @@ PYTHON=/path/to/environment/bin/python bash start_web_viewer.sh
 
 ## 使用流程
 
-打开[本地查看器](http://127.0.0.1:8081)，按 `Esc` 跳过握手开场，进入采用 Radix Themes 和冰川灰蓝（Glacier Slate Blue）配色的科研时空评测台。下面以 S53 落座为例，实际操作时请使用自己有权使用的场景和动作文件。
+打开[本地查看器](http://127.0.0.1:8081)，按 `Esc` 跳过握手开场，进入采用 Radix Themes 和冰川灰蓝（Glacier Slate Blue）配色的科研时空评测台。可使用仓库自带的 [S53 落座动作](#实测演示)或自己的文件体验以下功能。
 
 ### 系统界面与功能介绍
 
@@ -81,11 +81,11 @@ PYTHON=/path/to/environment/bin/python bash start_web_viewer.sh
 - **底部通栏时间轴**自动跟随已加载的 S53 动作或当前回放轨道。沿刻度尺拖动定位，对照等宽时间码和帧计数器查看进度。按 `Space` 播放或暂停，按 `←` 或 `→` 每次后退或前进一帧（1/30 秒）。点击倍速按钮可在 **0.5× / 1× / 2×** 之间循环切换。
 - 点击右下角的实时帧率（图中为 **60 FPS**）打开**系统性能**，查看最近 60 秒的页面帧率曲线和运行时长，再展开**运行日志**排查问题。
 
-#### 2. 配置抽屉
+#### 2. 控制台
 
-[![左侧控制抽屉显示设备连接、sit_on_chair.json 和已配准场景，顶部状态栏和底部时间轴完整可见](../docs/assets/web_ui_control.png)](../docs/assets/web_ui_control.png)
+[![左侧控制台显示设备连接、sit_on_chair.json 和已配准场景，顶部状态栏和底部时间轴完整可见](../docs/assets/web_ui_control.png)](../docs/assets/web_ui_control.png)
 
-鼠标移到**屏幕左边缘**即可展开抽屉，点击底栏的**控制**可将它固定在左侧。桌面端会为抽屉留出空间，顶部状态栏和底部时间轴均不受遮挡。按 `Esc` 收起。
+鼠标移到**屏幕左边缘**即可展开控制台，点击底栏的**控制**可将它固定在左侧。桌面端会为控制台留出空间，顶部状态栏和底部时间轴均不受遮挡。按 `Esc` 收起。
 
 1. **设备连接**。电脑离线查看时保持关闭。需要实时联动时点击**连接设备**，分别检查 TCP 和 UDP 状态，结束后点击**停止**关闭监听。
 2. **机器人动作**。在 `kuavo_s53_data/` 中选择 S53 JSON 动作文件，点击**加载**预览第 0 帧，再点击 **▶** 播放。需要同步到 VR 时，请先连接头显。
@@ -101,7 +101,7 @@ PYTHON=/path/to/environment/bin/python bash start_web_viewer.sh
 
 #### 4. 深色主题下的录制与回放
 
-[![深色主题下打开录制与回放抽屉，底部已切换到回放轨道，画面暂停在 3.8 秒](../docs/assets/web_ui_record_replay.png)](../docs/assets/web_ui_record_replay.png)
+[![深色主题下在控制台中打开录制与回放，底部已切换到回放轨道，画面暂停在 3.8 秒](../docs/assets/web_ui_record_replay.png)](../docs/assets/web_ui_record_replay.png)
 
 确认人体追踪和机器人动作都有数据后，打开**录制与回放**，点击**开始录制**记录人机交互。点击**结束录制**，等待保存完成。
 
@@ -111,12 +111,12 @@ PYTHON=/path/to/environment/bin/python bash start_web_viewer.sh
 
 | `Space` | `←` / `→` | `M` | `H` | `Esc` |
 | --- | --- | --- | --- | --- |
-| 播放或暂停 | 后退或前进一帧 | 添加标记 | 切换纯净视图 | 跳过开场，或依次关闭浮层、收起抽屉 |
+| 播放或暂停 | 后退或前进一帧 | 添加标记 | 切换纯净视图 | 跳过开场，或依次关闭浮层、收起控制台 |
 
 编辑输入框、使用下拉框或打开对话框时，工作台快捷键暂停响应。
 
 > [!NOTE]
-> 截图来自配备 RTX 4090 的电脑，使用本地的 `sit_on_chair.json` 和仅含机器人动作的录制。场景、动作和录制文件均未随 Git 分发。PICO 真机追踪与空间配准仍待验证。
+> 截图展示了仓库自带的 `sit_on_chair.json` 动作和一段仅含机器人动作的本地录制。头显中的效果见 [PICO AR 透视实拍](../docs/assets/demo_ar_passthrough.jpg)。
 
 ### 网络端口
 
@@ -130,21 +130,22 @@ UDP 与 TCP 可使用相同端口号。例如 `PICO_TRACKER_PORT=10087 bash star
 
 ## 实测演示
 
-本例使用 `scene/3dgs_registered.ply`（约 392 MiB）和 `kuavo_s53_data/sit_on_chair_corrected.json`。请将有权使用的文件放到上述路径，实际文件名不同时，在选择器中选择对应文件。
+Git 仓库已包含 `EmbodiedAR/kuavo_s53_data/sit_on_chair.json`（207 KB）。克隆仓库并[配置好查看器](#安装与启动)后，即可测试动作播放，无需下载场景或连接头显。
 
-1. 按上文准备 SMPL 中性模型、辅助回归器及 S53 URDF/STL，安装依赖并启动服务。
-2. 打开 `http://127.0.0.1:8081`，在场景选择器刷新并选择 `3dgs_registered.ply`，等待加载完成。大场景需要较多浏览器内存和加载时间。
-3. 在动作选择器加载 `sit_on_chair_corrected.json`，检查首帧预览后点击播放。浏览器预览无需连接 VR。
-4. 如需头显联动，按 [共同连接指南](../docs/vr_pc_setup_zh.md) 设置 IP、启动设备监听并连接，再播放动作。
+如需查看重建的房间，请在场景发布后从 [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) 下载 `3dgs_registered.ply`，保存到 `EmbodiedAR/scene/3dgs_registered.ply`。若 `scene/` 目录不存在，请先创建。场景文件约 393 MB，超过 GitHub 对 Git 仓库的 100 MB 单文件限制。
 
-场景使用文件自身坐标，不自动配准。当前未重新验收这组场景与动作共同播放的空间对齐效果；演示动作不作为真实机器人硬件指令。目前未指定配套视频。
+1. 启动查看器，打开[本地网页](http://127.0.0.1:8081)。
+2. 如果已下载场景，刷新场景列表，选择 `3dgs_registered.ply` 并等待加载完成。
+3. 在“机器人动作”中选择 `sit_on_chair.json`，点击“加载”预览首帧。
+4. 如需 VR 联动，请先[连接头显](../docs/vr_pc_setup_zh.md)。点击 **▶** 播放动作。
 
-最终由维护者手动打包，保留以上两个 demo；其他采集资产的发布范围另行确认。
+示例场景已完成配准。如使用自定义场景或头显，请在播放前按[坐标系对齐与场景配准](../README.md#4-坐标系对齐与场景配准)中的步骤完成设置。演示轨迹仅用于可视化，请勿作为实体机器人控制指令。
 
 ## 项目结构
 
 ```text
 EmbodiedAR/
+├── kuavo_s53_data/              # 包含演示动作 sit_on_chair.json
 ├── pico_tracker/                 # Pico 协议、骨骼校验、坐标和 SMPL 转换
 ├── smpl/                        # SMPL Python 封装；data/ 为本地授权资产
 ├── visualization/
@@ -158,7 +159,7 @@ EmbodiedAR/
 └── start_web_viewer.sh          # 使用当前环境启动
 ```
 
-本地 `robot/`、`scene/`、`kuavo_s53_data/`、`kuavo_s53_data_video/` 和 `visualization/recordings/` 是资产或运行数据目录，不进入源码分发包。
+Git 会忽略 `kuavo_s53_data/` 中的其他文件，以及 `robot/`、`scene/`、`kuavo_s53_data_video/` 和 `visualization/recordings/` 中的所有文件。
 
 ## 文档与开发
 
@@ -179,5 +180,3 @@ python -m pytest pico_tracker/test_smpl_conversion.py visualization/backend/test
 ```
 
 部分测试会使用本地 TCP 回环连接；协议与文件响应测试使用合成数据，不需要分发实测动作或模型。完整查看器启动仍需要授权资产。测试要求和仅使用标准库测试框架的命令见贡献指南。
-
-最终由维护者手动打包当前项目，并保留 `../docs/` 中的共同连接指南和统一通信协议。打包时排除 SMPL 模型参数、未选中的本地采集数据、缓存、依赖安装目录及本地配置；保留源码、文档、前端预构建资源和上述两个演示文件。项目许可证和第三方分发核对仍待完成。

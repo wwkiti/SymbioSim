@@ -2,7 +2,7 @@
 
 English | [简体中文](README_ZH.md)
 
-[SymbioSim Home](../README.md) · [IP and connection settings for both projects](../docs/vr_pc_setup.md)
+[SymbioSim Home](../README_EN.md) · [IP and connection settings for both projects](../docs/vr_pc_setup.md)
 
 KuavoCon is the Unity VR client for EmbodiedAR, targeting PICO 4 Ultra. It receives S53 robot motion from the web service and displays the robot in the headset. It uses spatial anchors to establish the laboratory coordinate system and sends the user's skeleton to the Python receiver over UDP.
 
@@ -10,11 +10,11 @@ The project license is pending. Public distribution rights for the source, model
 
 ## Device compatibility
 
-**The project targets PICO 4 Ultra. It has no hard-coded allowlist of models or serial numbers. Device compatibility still requires testing on hardware, even when the SDK supports a device.**
+**The AR client has been verified on physical PICO hardware.** KuavoCon targets PICO 4 Ultra and has no hard-coded allowlist of models or serial numbers. Check the requirements for your headset below.
 
 | Item | Requirements and limits |
 | --- | --- |
-| PICO 4 Ultra series | The SDK lists PICO OS 5.14.0 or later. Project validation on a physical device is still pending. |
+| PICO 4 Ultra series | The SDK lists PICO OS 5.14.0 or later. |
 | PICO 4 series | The SDK lists PICO OS 5.13.0. SDK 3.4.0 added spatial anchors for this series. The full project workflow remains unverified and compatibility is not guaranteed. |
 | Neo3 and other models | Untested and outside the project's list of supported devices. |
 | Spatial anchors | The device must support the current PICO spatial anchor API and grant spatial data permission. Startup requires anchor calibration or recovery and has no automatic bypass for devices without anchor support. |
@@ -24,7 +24,7 @@ The project license is pending. Public distribution rights for the source, model
 
 For the SDK requirements, see [PICO hardware and software requirements](https://developer-cn.picoxr.com/document/unity/hardware-and-software-requirements/), [SDK 3.4.0 release notes](https://github.com/Pico-Developer/PICO-Unity-Integration-SDK/releases/tag/release_3.4.0) and [body tracking](https://developer.picoxr.com/document/unity/body-tracking/). Feature availability also depends on firmware, permissions and tracking state.
 
-**This revision has not been built in Unity or verified on physical PICO hardware.** Static protocol checks and simulated editor data cannot establish device compatibility.
+Follow the [coordinate system alignment workflow](../README_EN.md#4-coordinate-system-alignment--scene-registration) to set the lab origin and heading. Check alignment in your own room after calibration.
 
 ## Environment and dependencies
 
@@ -42,7 +42,7 @@ For the SDK requirements, see [PICO hardware and software requirements](https://
 4. Set both network destinations below. Use **Build** and install the APK, or use **Build And Run**. The package name is `com.kuavo.kuavocon`.
 5. The PICO platform App ID, keystore filename and signing alias have been cleared. Custom signing is disabled. Configure your own platform app if a service requires an App ID. Prepare your own release signing credentials and keep keys and passwords out of the source tree.
 
-No Unity editor executable was available during the source cleanup. That review excluded Unity compilation, a full Android build and testing on hardware. The previous APK was removed with maintainer approval. Rebuild it from source.
+The repository includes the Unity source. Build the APK with your own network settings using the steps above.
 
 ## Network configuration
 
@@ -68,7 +68,9 @@ Keep `sendJson` disabled. Unity's `JsonUtility` serializes Vector3 and Quaternio
 - The [VR client architecture](docs/architecture.md) (Chinese) describes modules, scene transitions and data flow between threads.
 - The [S53, web and VR protocol](../docs/communication_protocol.md) (Chinese) describes data formats and coordinate conversions.
 
-The [web demo](../EmbodiedAR/README.md#motion-demo) uses `scene/3dgs_registered.ply` and `kuavo_s53_data/sit_on_chair_corrected.json`. Supply these locally under `EmbodiedAR/`. There is no need to copy them into Unity. The VR model and joint bindings live in the scene and prefab. The projects can be packaged separately. Keeping their directories together helps maintenance, but runtime communication uses the network and is independent of their relative paths.
+The [web demo](../EmbodiedAR/README.md#motion-demo) runs on the PC. The Git repository includes `EmbodiedAR/kuavo_s53_data/sit_on_chair.json` (207 KB), so you can test playback after cloning and setting up EmbodiedAR. Once the optional room scene is published, download `3dgs_registered.ply` (about 393 MB) from [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) and save it as `EmbodiedAR/scene/3dgs_registered.ply`. The scene exceeds GitHub’s 100 MB per-file limit for Git repositories.
+
+Keep both files on the PC. Unity uses the robot model and joint bindings in its scene and prefab. The two applications communicate over the network and can run from independent directories.
 
 ## Project layout and cleanup
 

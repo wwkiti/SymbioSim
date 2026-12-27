@@ -109,4 +109,4 @@ Python 组帧器也接受带 epoch 的 JSON，但当前 Unity `sendJson=true` �
 
 Web 与 VR 分别提供 TCP 机器人通道和 UDP 人体通道，二者的可用状态要分别判断。`GET /api/vr/status` 用于机器人 TCP 诊断，人体及运行状态见 `GET /state`。UDP 没有 TCP 式连接握手，端口正在监听不表示已收到有效人体帧。
 
-本协议依据当前源码整理。字段、关节顺序和二进制布局一致，不等于已完成 Unity 构建、PICO 真机、空间锚点恢复或真实空间配准验收。配置和排查步骤统一见 [连接指南](vr_pc_setup_zh.md)。
+AR 端已完成 PICO 真机验收。部署到新的实验室时，请按[坐标系对齐与场景配准](../README.md#4-坐标系对齐与场景配准)核对原点、方向和尺度。配置和排查步骤见[连接指南](vr_pc_setup_zh.md)。

@@ -1,6 +1,6 @@
 # SymbioSim · EmbodiedAR 与 KuavoCon 的连接与配置
 
-[English](vr_pc_setup.md) | 简体中文 · [SymbioSim 首页](../README_ZH.md)
+[English](vr_pc_setup.md) | 简体中文 · [SymbioSim 首页](../README.md)
 
 SymbioSim 包含两个通过局域网通信的工程。下文用 `SymbioSim/` 表示仓库根目录，本地文件夹也可以叫 `Kuavo/`。
 
@@ -15,7 +15,7 @@ SymbioSim/
 
 **VR 端两处目标 IP 都填写运行 EmbodiedAR 的电脑的局域网 IPv4。Web 端监听连接，无需填写头显 IP。** 以下以电脑 IP `192.168.1.100` 为例，使用时替换为实际地址；不要照抄示例地址。
 
-使用前请先阅读 [AR 端设备兼容性要求](../KuavoCon/README_ZH.md#设备兼容性)：完整流程依赖 PICO 空间锚点，人体动捕还需要 Motion Tracker 和 24 关节全身模式。当前未完成此次整理后的真机验收。
+AR 端已完成 PICO 真机验收。配置前请先核对[头显兼容性](../KuavoCon/README_ZH.md#设备兼容性)。完整流程依赖 PICO 空间锚点，人体动捕还需要 Motion Tracker 和 24 关节全身模式。
 
 ## 1. 先确认网络与电脑 IP
 
@@ -90,6 +90,8 @@ KuavoCon/Assets/Scenes/RobotKuavoInteractor.unity
 
 先按 [EmbodiedAR 安装说明](../EmbodiedAR/README_ZH.md#安装与启动) 安装依赖，并按 [模型下载说明](../EmbodiedAR/smpl/data/vibe_data/README_ZH.md) 准备 SMPL 中性模型及必需的辅助文件。完整服务在启动时就需要模型资产。
 
+Git 仓库已包含[演示动作](../EmbodiedAR/README_ZH.md#实测演示) `EmbodiedAR/kuavo_s53_data/sit_on_chair.json`（207 KB）。完成配置后即可测试动作播放，无需下载场景。如需查看重建的房间，请在场景发布后从 [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) 下载 `3dgs_registered.ply`，保存到 `EmbodiedAR/scene/3dgs_registered.ply`。场景文件约 393 MB，超过 GitHub 对 Git 仓库的 100 MB 单文件限制。
+
 从仓库根目录 `SymbioSim/` 进入电脑端目录启动：
 
 ```bash
@@ -109,7 +111,7 @@ bash start_web_viewer.sh
 2. 电脑端保持运行并已点击“连接设备”。启动 VR 应用，从启动场景完成或恢复实验室空间锚点，再进入主场景。
 3. 首次标定时，右手柄 A 键依次确认地面原点、方向点；方向点沿重建场景 X 轴正方向，离原点至少 25 厘米。详细操作和失败恢复见 [空间锚点使用说明](../KuavoCon/docs/spatial_anchor_guide.md)。
 4. 等待机器人 TCP 连接。人体 UDP 发送还要求锚点和身体追踪状态有效；未准备好人体不等于机器人 TCP 必然无法连接。
-5. 按 [演示步骤](../EmbodiedAR/README_ZH.md#实测演示) 在本地准备好演示文件后，在 Web 选择 `3dgs_registered.ply` 场景，加载 `sit_on_chair_corrected.json`。加载只预览首帧，点击播放后才发送机器人动作。
+5. 如果已下载场景，在 Web 端选择 `3dgs_registered.ply`。加载 `sit_on_chair.json` 后会预览首帧，点击“播放”才会向头显发送机器人动作。
 6. 如果先离线播放、后连接 VR，请暂停再播放。断线重连后也需再次点击播放。
 
 ## 6. 如需更改端口
@@ -164,4 +166,4 @@ curl http://127.0.0.1:8081/state
 - [Web 架构](../EmbodiedAR/docs/architecture.md)
 - [VR 架构](../KuavoCon/docs/architecture.md)
 
-以上配置位置已与当前源码和 Unity 场景核对。本次整理没有更改现有 IP 或端口，也没有进行 Unity 构建、PICO 真机连接或空间配准验收。
+连接后，请按[坐标系对齐流程](../README.md#4-坐标系对齐与场景配准)核对场景尺度、实验室地面原点和朝向。

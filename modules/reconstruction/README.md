@@ -1,6 +1,6 @@
 # 3D environment reconstruction
 
-English | [简体中文](README_ZH.md) · [SymbioSim Home](../../README.md) · [Add Your Method](../../README.md#6-add-your-method)
+English | [简体中文](README_ZH.md) · [SymbioSim Home](../../README_EN.md) · [Add Your Method](../../README_EN.md#6-add-your-method)
 
 **Status — Placeholder.** This directory is reserved for reconstruction methods. It contains no trainer, exporter or command-line tool.
 

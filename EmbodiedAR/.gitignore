@@ -26,14 +26,15 @@ playwright-report/
 *.log
 *.tmp
 
-# Local assets: distribution rights must be confirmed separately
+# Local models, scenes and recordings
 /smpl/data/
 /smpl/*.obj
 /smpl/*.txt
 /smpl/*.json
 /robot/
 /scene/
-/kuavo_s53_data/
+/kuavo_s53_data/*
+!/kuavo_s53_data/sit_on_chair.json
 /kuavo_s53_data_video/
 /S53_office_5_examples/
 /visualization/recordings/

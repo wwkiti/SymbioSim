@@ -2,11 +2,11 @@
 
 English | [简体中文](README_ZH.md)
 
-[SymbioSim Home](../README.md) · [Installation](#installation-and-startup) · [Web Viewer Walkthrough](#web-viewer-walkthrough) · [PC and PICO connection settings](../docs/vr_pc_setup.md)
+[SymbioSim Home](../README_EN.md) · [Installation](#installation-and-startup) · [Web Viewer Walkthrough](#web-viewer-walkthrough) · [PC and PICO connection settings](../docs/vr_pc_setup.md)
 
 EmbodiedAR is a web viewer for observing and recording human and robot motion and playing robot motion in VR. It receives full-body skeleton data from Pico, generates an SMPL body mesh and displays the person, Kuavo S53 robot and scene in the browser. It can play S53 motions, replay recordings and send motion to the headset.
 
-**Release status — The source is being prepared for distribution. The project license is pending.** Supply the demo scene and motion locally and obtain SMPL parameters from the official site. Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) (Chinese).
+**The project license is pending.** Third-party components retain their own licenses. See the [third-party notices](THIRD_PARTY_NOTICES.md) (Chinese).
 
 ## Features
 
@@ -35,7 +35,7 @@ The repository omits model parameters. See the [download guide in the model dire
 
 1. Register and sign in at the [official SMPL site](https://smpl.is.tue.mpg.de/). Review and accept the applicable [model license](https://smpl.is.tue.mpg.de/modellicense.html), then use Downloads to obtain the model.
 2. Place a compatible neutral model at `smpl/data/vibe_data/SMPL_NEUTRAL.pkl`. The default viewer uses only the neutral model. `SMPL_MALE.pkl` and `SMPL_FEMALE.pkl` are optional.
-3. Obtain `smpl/data/vibe_data/J_regressor_extra.npy` separately. The official model package may omit this auxiliary regressor. The maintainers still need to document its source and compatible version.
+3. Obtain `smpl/data/vibe_data/J_regressor_extra.npy` separately. The official model package may omit this auxiliary regressor. Its source and compatible version are unconfirmed.
 4. Supply `robot/kuavos53/urdf/biped_s53.urdf` and all the `robot/kuavos53/meshes/*.STL` files it references.
 
 ```text
@@ -46,7 +46,7 @@ smpl/data/vibe_data/
 └── SMPL_FEMALE.pkl        # Optional
 ```
 
-Filenames vary across downloads. Check the model type and format. Compatibility with the latest official release remains unverified. You may continue using licensed local files for development. Exclude SMPL parameters from manually prepared public packages. See the [SMPL download notes](docs/assets.md#smpl-下载说明) (Chinese).
+Filenames vary across downloads. Check the model type and format. Compatibility with the latest official release remains unverified. See the [SMPL download notes](docs/assets.md#smpl-下载说明) (Chinese).
 
 Follow the [asset guide](docs/assets.md) (Chinese) to place your authorized SMPL model, regressor and S53 URDF/STL files. **The full backend loads both the human and robot models at startup. Installing Python dependencies alone is insufficient.** Scenes, captured motions and previous recordings are optional.
 
@@ -66,7 +66,7 @@ The prebuilt `ui-assets/` directory is included, so normal use requires no Node.
 
 ## Using the viewer
 
-Open the [local viewer](http://127.0.0.1:8081) and press `Esc` to skip the opening handshake. The Radix Themes workbench uses the Glacier Slate Blue palette. Try the steps below with your own registered room and S53 motion.
+Open the [local viewer](http://127.0.0.1:8081) and press `Esc` to skip the opening handshake. The Radix Themes workbench uses the Glacier Slate Blue palette. Follow along with the [S53 motion demo](#motion-demo) or your own files.
 
 ### Web Viewer Walkthrough
 
@@ -81,11 +81,11 @@ Select a screenshot to inspect the controls at full size.
 - **Timeline.** The full-width timeline follows the loaded S53 motion or the active replay. Drag along the ruler to seek and read the timecode and frame counter in tabular digits. Press `Space` to play or pause, step one frame (1/30 s) with `←` or `→`, and click the speed button to cycle through **0.5× / 1× / 2×**.
 - **Performance & Runtime Log.** Click the live FPS reading (**60 FPS** here) to see the last 60 seconds of browser frame rates, check uptime and expand **运行日志**.
 
-#### 2. Configuration drawer
+#### 2. Control Panel
 
-[![The Control drawer beside the top bar and timeline, showing device connections, sit_on_chair.json and the registered scene](../docs/assets/web_ui_control.png)](../docs/assets/web_ui_control.png)
+[![The control panel beside the top bar and timeline, showing device connections, sit_on_chair.json and the registered scene](../docs/assets/web_ui_control.png)](../docs/assets/web_ui_control.png)
 
-Hover over the **left edge** to open the drawer, or click **控制** on the bottom bar to keep it open. On desktop, the top bar and timeline stay visible beside it. Press `Esc` to collapse it.
+Hover over the **left edge** to open the control panel, or click **控制** on the bottom bar to keep it open. On desktop, the top bar and timeline stay visible beside it. Press `Esc` to collapse it.
 
 1. **Device Connection (设备连接).** Leave devices off for offline PC viewing. For live use, click **连接设备**, check the TCP and UDP indicators and use **停止** to stop the listeners.
 2. **S53 Motion (机器人动作).** Select a JSON file from `kuavo_s53_data/` and click **加载** to preview frame 0. Press **▶** to play. For VR playback, connect the headset first.
@@ -111,12 +111,12 @@ Select `Recording-<timestamp>.json.gz` and click **打开回放**. The bottom ti
 
 | `Space` | `←` / `→` | `M` | `H` | `Esc` |
 | --- | --- | --- | --- | --- |
-| Play / pause | Step back / forward one frame | Add bookmark | Toggle Pure View | Skip opening or dismiss popover, then drawer |
+| Play / pause | Step back / forward one frame | Add bookmark | Toggle Pure View | Skip the opening or dismiss the popover, then collapse the control panel |
 
 Shortcuts pause while you edit a field or use a dialog.
 
 > [!NOTE]
-> We captured these views on an RTX 4090 using `sit_on_chair.json` and a robot-only recording. The scene, motion and recording are outside Git. Physical PICO tracking and alignment remain unverified.
+> The screenshots show the included `sit_on_chair.json` motion and a local robot-only recording. See the [PICO AR passthrough photo](../docs/assets/demo_ar_passthrough.jpg) for the headset view.
 
 ### Network ports
 
@@ -130,21 +130,22 @@ UDP and TCP can share a port number. For example, `PICO_TRACKER_PORT=10087 bash 
 
 ## Motion demo
 
-The example uses `scene/3dgs_registered.ply` (about 392 MiB) and `kuavo_s53_data/sit_on_chair_corrected.json`. These files are outside Git. Place authorized copies at those paths. If your files have different names, choose the corresponding entries in the viewer.
+The Git repository includes `EmbodiedAR/kuavo_s53_data/sit_on_chair.json` (207 KB). After cloning and [setting up the viewer](#installation-and-startup), you can test playback without downloading a scene or connecting a headset.
 
-1. Prepare the neutral SMPL model, regressor and S53 URDF/STL files, install the dependencies and start the service.
-2. Open `http://127.0.0.1:8081`, refresh the scene selector and choose `3dgs_registered.ply`. Wait for it to load. Large scenes need additional browser memory and loading time.
-3. Load `sit_on_chair_corrected.json` in the motion selector, check the first-frame preview and click Play. Browser previews work without VR.
-4. To use a headset, follow the [shared connection guide](../docs/vr_pc_setup.md) to set the IP, start the listeners and connect VR before playing the motion.
+Once the optional room scene is published, download `3dgs_registered.ply` from [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) and save it as `EmbodiedAR/scene/3dgs_registered.ply`. Create the `scene/` directory if needed. At about 393 MB, the scene exceeds GitHub’s 100 MB per-file limit for Git repositories.
 
-The viewer uses the scene's own coordinates without automatic registration. Spatial alignment of this scene and motion during playback has not been revalidated. The demo motion is for visualization only. Do not send it as commands to a physical robot. No companion video has been specified.
+1. Start the viewer and open [the web UI](http://127.0.0.1:8081).
+2. If you downloaded the room, refresh the scene list, select `3dgs_registered.ply` and wait for it to load.
+3. In **S53 Motion**, select `sit_on_chair.json` and click **加载** (Load) to preview the first frame.
+4. For VR playback, [connect the headset](../docs/vr_pc_setup.md) first. Click **▶** to play the motion.
 
-The maintainers plan to retain these two examples when packaging manually. The distribution scope for other captured assets remains pending.
+The demo room is already registered. For a custom scene or headset setup, follow the [alignment workflow](../README_EN.md#4-coordinate-system-alignment--scene-registration) before playback. Demo trajectories are for visualization only. Never send them to a physical robot.
 
 ## Project layout
 
 ```text
 EmbodiedAR/
+├── kuavo_s53_data/               # Includes the sit_on_chair.json demo motion
 ├── pico_tracker/                 # Pico protocol, skeleton checks, coordinates and SMPL conversion
 ├── smpl/                         # Python wrapper and local licensed data under data/
 ├── visualization/
@@ -158,7 +159,7 @@ EmbodiedAR/
 └── start_web_viewer.sh           # Launch in the current environment
 ```
 
-The local `robot/`, `scene/`, `kuavo_s53_data/`, `kuavo_s53_data_video/` and `visualization/recordings/` directories contain assets or runtime data and are excluded from the source tree in Git.
+Git ignores all other files in `kuavo_s53_data/` and the contents of `robot/`, `scene/`, `kuavo_s53_data_video/` and `visualization/recordings/`.
 
 ## Documentation and development
 
@@ -179,5 +180,3 @@ python -m pytest pico_tracker/test_smpl_conversion.py visualization/backend/test
 ```
 
 Some tests use local TCP loopback connections. Protocol and file response tests use synthetic data and require no distribution of captured motions or models. The full viewer still needs licensed assets. The contribution guide lists test prerequisites and commands for the standard-library test suite.
-
-The maintainers will package the project manually and keep the shared connection guides and protocol from `../docs/`. Exclude SMPL parameters, unselected capture data, caches, installed dependencies and local configuration. Retain the source, documentation, prebuilt frontend assets and two designated demo files. The project license and third-party distribution review are still pending.

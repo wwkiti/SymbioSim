@@ -2,7 +2,7 @@
 
 [中文首页](../README_ZH.md)
 
-演示使用一个场景文件和一个动作文件，分别为 `scene/3dgs_registered.ply` 和 `kuavo_s53_data/sit_on_chair_corrected.json`。两者均需在本地另行准备，Git 仓库不包含这些文件。SMPL 参数及未使用的模型衍生资产已移除；原目录的 [下载说明](../smpl/data/vibe_data/README_ZH.md) 用于指导恢复模型。必需的辅助回归器和机器人模型也需在本地准备，公开打包时需按授权范围处理。最终由维护者手动打包，详见 [README 演示步骤](../README_ZH.md#实测演示)。资产目录的存在、文件名或本地可用性均不代表获得了再分发许可；是否公开及通过何种渠道提供，仍由维护者确认。
+按[模型下载说明](../smpl/data/vibe_data/README_ZH.md)准备 SMPL 中性模型，并单独准备辅助回归器和 S53 机器人模型。下表中的路径均相对于 `EmbodiedAR/`。启动后可按[演示步骤](../README_ZH.md#实测演示)测试动作播放。
 
 ### 必需与可选文件
 
@@ -12,8 +12,8 @@
 | `smpl/data/vibe_data/J_regressor_extra.npy` | SMPL 封装加载的辅助关节回归器 | 是 |
 | `robot/kuavos53/urdf/biped_s53.urdf` | 机器人运动学与网格定义 | 是 |
 | `robot/kuavos53/meshes/*.STL` | URDF 引用的全部机器人网格 | 是 |
-| `scene/*` | 已配准的网格、点云或高斯场景 | 否 |
-| `kuavo_s53_data/*.json` | S53 实测动作 | 否，演示动作需另行准备 |
+| `scene/*` | 已配准的网格、点云或高斯场景 | 否，演示场景发布后可从 GitHub Releases 下载 |
+| `kuavo_s53_data/*.json` | S53 实测动作 | 否，仓库自带 `sit_on_chair.json` |
 | `visualization/recordings/*.json.gz` | 历史人体/机器人录制 | 否，录制时自动创建目录 |
 | `kuavo_s53_data_video/*` | 配套视频 | 否，当前查看器不依赖此目录 |
 
@@ -46,9 +46,12 @@ robot/kuavos53/
 
 ### 场景与动作
 
+- **动作**。Git 仓库已包含 `EmbodiedAR/kuavo_s53_data/sit_on_chair.json`（207 KB）。克隆仓库并配置好查看器后，即可测试动作播放，无需下载场景。
+- **可选场景**。`3dgs_registered.ply` 约 393 MB，超过 GitHub 对 Git 仓库的 100 MB 单文件限制。场景发布后，请从 [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) 下载，保存到 `EmbodiedAR/scene/3dgs_registered.ply`。若 `scene/` 目录不存在，请先创建。
+
 场景选择器扫描 `scene/`，支持 `.ply`、`.splat`、`.spz`、`.ksplat`、`.sog` 和 `.zip`。PLY 文件头包含三角面时按网格加载，否则交给 Spark。大场景可能占用大量浏览器内存，推荐使用简化场景。场景坐标直接取自文件，需自行处理尺度、原点与配准。
 
-使用 `kuavo_s53_data/sit_on_chair_corrected.json` 验证动作选择与传输。动作字段及 VR 转换见 [协议说明](../../docs/communication_protocol.md)。
+在“机器人动作”中加载 `sit_on_chair.json`，预览首帧后点击“播放”。动作字段及 VR 转换见[协议说明](../../docs/communication_protocol.md)。
 
 ### 故障定位
 

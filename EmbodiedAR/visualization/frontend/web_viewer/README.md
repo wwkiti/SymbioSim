@@ -16,7 +16,7 @@ The top bar shows the loaded scene and track. **PC Web ⇄ PICO** reports the TC
 
 The bottom timeline follows recording replay while active, then returns to the loaded S53 motion when you exit replay. Drag to seek, press **Space** to play or pause, and use **←** or **→** to step by 1/30 second. The speed button cycles through 0.5×, 1× and 2×. Click the FPS readout for the frame-rate history, uptime and logs.
 
-Press **M** or click **标记** to mark the current time. Click a diamond to jump back. Open **标记列表** to edit tags and notes, jump, delete or download **导出 JSON**. Marks are stored by track type and filename in this browser's local storage. The export includes the scene, track, time in seconds, frame, tag and note. Shortcuts pause while editing fields or using dialogs. **Esc** dismisses a popover before the drawer.
+Press **M** or click **标记** to mark the current time. Click a diamond to jump back. Open **标记列表** to edit tags and notes, jump, delete or download **导出 JSON**. Marks are stored by track type and filename in this browser's local storage. The export includes the scene, track, time in seconds, frame, tag and note. Shortcuts pause while editing fields or using dialogs. **Esc** dismisses an open popover first. Press it again to collapse the control panel.
 
 ## Build
 

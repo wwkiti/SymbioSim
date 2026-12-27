@@ -1,6 +1,6 @@
 # 机器人模型与动作生成
 
-[English](README.md) | 简体中文 · [SymbioSim 首页](../../README_ZH.md) · [接入你的方法](../../README_ZH.md#6-接入你的方法--扩展指南)
+[English](README.md) | 简体中文 · [SymbioSim 首页](../../README.md) · [接入你的方法](../../README.md#6-接入你的方法--扩展指南)
 
 **状态 — 占位（Placeholder），已有部分运行功能。** [EmbodiedAR](../../EmbodiedAR/README_ZH.md) 可加载和播放夸父 S53 轨迹，[KuavoCon](../../KuavoCon/README_ZH.md) 可在头显中展示动作。本目录尚未提供动作生成器、训练好的策略或硬件控制器。
 

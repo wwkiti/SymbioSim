@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-[SymbioSim 首页](../README_ZH.md) · [两端共同的 IP 与连接配置](../docs/vr_pc_setup_zh.md)
+[SymbioSim 首页](../README.md) · [两端共同的 IP 与连接配置](../docs/vr_pc_setup_zh.md)
 
 KuavoCon 是 EmbodiedAR 的 Unity VR 客户端，面向 PICO 4 Ultra：接收 Web 端的 S53 机器人动作，在头显显示机器人；通过空间锚点建立实验室坐标系，并将人体骨骼通过 UDP 发送给 Python 接收端。
 
@@ -10,11 +10,11 @@ KuavoCon 是 EmbodiedAR 的 Unity VR 客户端，面向 PICO 4 Ultra：接收 We
 
 ## 设备兼容性
 
-**当前工程以 PICO 4 Ultra 为目标，没有写死型号或设备序列号白名单，但不代表所有 PICO 设备都能直接运行。SDK 支持范围与本工程完成真机验证的范围应分开看待。**
+**AR 端已完成 PICO 真机验收。** KuavoCon 面向 PICO 4 Ultra，未设置型号或设备序列号白名单。请根据下表核对所用头显的兼容性。
 
 | 项目 | 要求与限制 |
 | --- | --- |
-| PICO 4 Ultra 系列 | 官方 SDK 系统要求为 PICO OS 5.14.0 及以上；本工程仍需在实际设备上完成验收 |
+| PICO 4 Ultra 系列 | 官方 SDK 系统要求为 PICO OS 5.14.0 及以上 |
 | PICO 4 系列 | 官方 SDK 系统要求列为 PICO OS 5.13.0；SDK 3.4.0 已加入该系列的空间锚点支持，但本工程尚未验证其完整流程，不保证直接兼容 |
 | Neo3 及其他型号 | 未验证，不列为本工程已支持设备 |
 | 空间锚点 | 必须支持当前 PICO 空间锚点 API，并允许空间数据权限；启动流程依赖锚点标定/恢复，没有不支持锚点时自动跳过的降级模式 |
@@ -24,7 +24,7 @@ KuavoCon 是 EmbodiedAR 的 Unity VR 客户端，面向 PICO 4 Ultra：接收 We
 
 SDK 要求参考 [PICO 官方硬件和软件要求](https://developer-cn.picoxr.com/document/unity/hardware-and-software-requirements/)、[SDK 3.4.0 更新说明](https://github.com/Pico-Developer/PICO-Unity-Integration-SDK/releases/tag/release_3.4.0) 和 [身体追踪说明](https://developer.picoxr.com/document/unity/body-tracking/)。具体功能还取决于设备固件、权限与追踪状态；版本达到上述要求不等于本工程已经验证兼容。
 
-**当前尚未完成此次整理后的 Unity 构建及 PICO 真机验收。** 不应把静态协议检查或编辑器模拟数据作为设备兼容性验证。
+按[坐标系对齐流程](../README.md#4-坐标系对齐与场景配准)设置实验室原点和朝向。标定后，请在自己的实验室中核对对齐效果。
 
 ## 环境与依赖
 
@@ -42,7 +42,7 @@ SDK 要求参考 [PICO 官方硬件和软件要求](https://developer-cn.picoxr.
 4. 设置下面的两个网络目标，再 Build / Build And Run 安装到头显。当前包名为 `com.kuavo.kuavocon`。
 5. PICO 平台 App ID、签名文件名和签名别名已清空，且当前未启用自定义签名。若使用需要 App ID 的平台服务，请配置自己的平台应用；正式发布时自行准备签名，密钥与口令不放入源码。
 
-当前环境未发现可执行 Unity 编辑器，因此此次整理不包含 Unity 编译、Android 完整构建或真机验收。原有 APK 已按维护者确认删除，后续请从源码重新构建。
+仓库提供 Unity 源码。请按上述步骤填写自己的网络配置并构建 APK。
 
 ## 网络配置
 
@@ -68,7 +68,9 @@ SDK 要求参考 [PICO 官方硬件和软件要求](https://developer-cn.picoxr.
 - [VR 客户端架构](docs/architecture.md)：模块、场景流程和线程数据流。
 - [S53 / Web / VR 协议](../docs/communication_protocol.md)。
 
-[Web 端演示](../EmbodiedAR/README_ZH.md#实测演示)使用 `scene/3dgs_registered.ply` 和 `kuavo_s53_data/sit_on_chair_corrected.json`，需在 `EmbodiedAR/` 下另行准备，无需复制进 Unity。VR 端模型与关节绑定在场景/预制体中。两个工程可分别分发，目录并列放置方便维护，但运行时通过网络连接，不依赖相对目录。
+[Web 端演示](../EmbodiedAR/README_ZH.md#实测演示)在电脑上运行。Git 仓库已包含 `EmbodiedAR/kuavo_s53_data/sit_on_chair.json`（207 KB），克隆仓库并配置好 EmbodiedAR 后即可测试动作播放。如需查看重建的房间，请在场景发布后从 [GitHub Releases](https://github.com/wwkiti/SymbioSim/releases) 下载 `3dgs_registered.ply`，保存到 `EmbodiedAR/scene/3dgs_registered.ply`。场景文件约 393 MB，超过 GitHub 对 Git 仓库的 100 MB 单文件限制。
+
+两个文件都留在电脑端，无需复制进 Unity。VR 端的机器人模型与关节绑定保存在场景和预制体中。两个应用通过网络通信，运行时不依赖相对目录。
 
 ## 目录与清理边界
 
