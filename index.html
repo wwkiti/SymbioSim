@@ -159,14 +159,330 @@
 </div>
 </div></section>
 <section class="wrap section" id="architecture">
-<div class="archHeading"><h2 class="title" data-en="System Architecture">系统架构</h2>
-<button class="expand" id="expand" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg><span data-en="Enlarge">放大查看</span></button></div>
-<p class="note" data-en="The proposed architecture connects real-world sensing, AR and state synchronization, and virtual robot control. NVIDIA Isaac Sim provides the external physics engine.">总体设计涵盖真实世界感知与交互、虚实融合与状态同步、虚拟机器人控制与策略学习。NVIDIA Isaac Sim 提供外部物理仿真支持。</p>
-<div id="archTabs" class="switcher archswitch" role="group" aria-label="架构视图" data-aria="Architecture views"></div>
-<figure class="architectureFig">
-<button id="archImage" aria-haspopup="dialog" aria-label="放大架构图 / Enlarge architecture diagram"></button>
-<figcaption id="archInfo" aria-live="polite"></figcaption>
-</figure>
+<div class="ac" data-mode="0">
+  <div class="ac-heading">
+    <h2 class="title" id="ac-title" data-en="System Architecture">系统架构</h2>
+    <div class="ac-tools">
+      <div class="ac-zoom" role="group" aria-label="缩放" data-aria="Zoom">
+        <button type="button" aria-label="缩小" data-aria="Zoom out" data-zoom="0.8">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg>
+        </button>
+        <button type="button" aria-label="适应窗口" data-aria="Fit diagram" data-zoom="fit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V3h4m12 0h4v4m0 10v4h-4M6 21H2v-4"/><rect x="6" y="8" width="12" height="8" rx="1"/></svg>
+        </button>
+        <button type="button" aria-label="放大" data-aria="Zoom in" data-zoom="1.25">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
+        </button>
+      </div>
+      <button type="button" class="ac-motion" aria-label="暂停流动动画">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path class="ac-pause" d="M9.5 8.5v7m5-7v7"/><path class="ac-play" d="M10 8.5v7l5.5-3.5Z"/></svg>
+      </button>
+      <button type="button" class="ac-expand" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="ac-open" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>
+          <path class="ac-close" d="M4 4l16 16M4 20 20 4"/>
+        </svg>
+        <span>放大查看</span>
+      </button>
+    </div>
+  </div>
+  <p class="note" data-en="The proposed architecture connects real-world sensing, AR and state synchronization, and virtual robot control. NVIDIA Isaac Sim provides the external physics engine.">总体设计涵盖真实世界感知与交互、虚实融合与状态同步、虚拟机器人控制与策略学习。NVIDIA Isaac Sim 提供外部物理仿真支持。</p>
+  <div class="ac-nav">
+    <div class="ac-tabs" role="tablist" aria-label="架构视图" data-aria="Architecture views">
+      <button type="button" id="ac-tab-0" role="tab" aria-selected="true" aria-controls="ac-panel" data-en="System overview">总体架构</button>
+      <button type="button" id="ac-tab-1" role="tab" aria-selected="false" tabindex="-1" aria-controls="ac-panel" data-en="Real-time interaction">实时人机交互闭环</button>
+      <button type="button" id="ac-tab-2" role="tab" aria-selected="false" tabindex="-1" aria-controls="ac-panel" data-en="Policy improvement">反馈驱动的策略优化闭环</button>
+    </div>
+    <ul class="ac-legend" aria-label="连线图例" data-aria="Connection legend">
+      <li><i aria-hidden="true"></i><span data-en="Scene setup">一次性场景构建</span></li>
+      <li><i aria-hidden="true"></i><span data-en="Real-time loop">实时交互闭环</span></li>
+      <li><i aria-hidden="true"></i><span data-en="Policy optimization">跨轮次策略优化</span></li>
+    </ul>
+  </div>
+  <figure id="ac-panel" role="tabpanel" aria-labelledby="ac-tab-0">
+    <div class="ac-stage">
+      <svg class="ac-map" viewBox="0 0 1320 680" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="SymbioSim 系统架构图" data-aria="SymbioSim architecture diagram" aria-describedby="ac-help">
+        <defs>
+          <!-- The two blues belong to the original SymbioSim mark. -->
+          <g id="ac-symbol" fill="none">
+            <path d="M26 5c-6-3-13-1-16 4S7 20 12 24l13 8c4 3 10 1 12-2" stroke="#1756ed" stroke-width="6" stroke-linecap="round"/>
+            <path d="M22 43c6 3 13 1 16-4s3-11-2-15l-13-8c-4-3-10-1-12 2" stroke="#389cfa" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="36" cy="10" r="4.5" fill="#389cfa"/><circle cx="12" cy="38" r="4.5" fill="#1756ed"/>
+          </g>
+          <marker id="ac-arr-slate" orient="auto" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8.5" refY="5">
+            <path d="M0 1 9 5 0 9Z" fill="#94a3b8"/>
+          </marker>
+          <marker id="ac-arr-blue" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="11.5" refY="6.5">
+            <path d="M0 0 12 6.5 0 13 2 6.5Z" fill="#145cea"/>
+          </marker>
+          <marker id="ac-arr-purple" orient="auto" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10.5" refY="6">
+            <path d="M0 .5 11 6 0 11.5 2 6Z" fill="#7143b9"/>
+          </marker>
+          <marker id="ac-port" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="6" refY="6">
+            <circle cx="6" cy="6" r="4.1" stroke="#145cea" stroke-width="2.4" fill="#fff"/>
+          </marker>
+
+          <!-- Line glyphs share a 32-unit design grid with the inspector. -->
+          <g id="ac-scan">
+            <path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6"/>
+            <rect x="6.5" y="9" width="19" height="14" rx="3"/>
+            <circle cx="14" cy="16" r="4"/><path d="M21 13h1m-1 3h1m-1 3h1"/>
+          </g>
+          <g id="ac-align">
+            <path d="M16 2 29 9v14l-13 7-13-7V9Zm0 14 13-7M16 16 3 9m13 7v14"/>
+            <path d="M16 2v14M3 23l13-7 13 7" stroke-dasharray="2 3"/>
+          </g>
+          <g id="ac-arm">
+            <path d="M3 29h20m-17 0 1-5h12l1 5M10 24l-5-9m7-3 4 12M11 9l7-5m-5 10 8-5m2 0 3 5m-3 2 6-3m-6 3 1 4m5-7 1 4"/>
+            <circle cx="8.5" cy="12.5" r="4"/><circle cx="21" cy="6" r="3.5"/>
+          </g>
+          <g id="ac-body">
+            <circle cx="16" cy="5" r="3.2"/>
+            <path d="m6 9 5 4h10l5-6M16 13v6m-1 2-5 6m7-6 5 6"/>
+            <circle cx="4.5" cy="8" r="1.9"/><circle cx="27" cy="5.5" r="1.9"/>
+            <circle cx="16" cy="20" r="1.9"/><circle cx="9" cy="28" r="1.9"/><circle cx="23" cy="28" r="1.9"/>
+          </g>
+          <g id="ac-ar">
+            <path d="M5 12v-1q1-6 11-6t11 6v1M2 15a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-3c-3 0-3-5-7-5s-4 5-7 5H6a4 4 0 0 1-4-4ZM7 16h6m10 0h2"/>
+          </g>
+          <g id="ac-sync">
+            <path d="M3 13A13 13 0 0 1 26 8l2 3m0-7v7h-7M29 19A13 13 0 0 1 6 24l-2-3m0 7v-7h7"/>
+            <path d="M16 9v7l5 3"/><circle cx="16" cy="16" r="1.2"/>
+          </g>
+          <g id="ac-render">
+            <path d="M3 10V4h6m14 0h6v6m0 12v6h-6M9 28H3v-6M3 16q6-8 13-8t13 8q-6 8-13 8T3 16Z"/>
+            <circle cx="16" cy="16" r="4"/>
+          </g>
+          <g id="ac-plug">
+            <path d="m9 8-7 8 7 8m14-16 7 8-7 8M19 4l-6 24"/>
+          </g>
+          <g id="ac-engine">
+            <path d="m3 10 13-7 13 7-13 7Zm0 6 13 7 13-7M3 22l13 7 13-7"/>
+          </g>
+          <g id="ac-chart">
+            <rect x="2" y="4" width="28" height="20" rx="3"/>
+            <path d="M9 19v-5m7 5V9m7 10v-7M16 24v5m-6 0h12"/>
+          </g>
+          <g id="ac-learn">
+            <path d="M3 4v24h26M7 21l6-7 5 3L28 6m-8 0h8v8"/>
+            <circle cx="13" cy="14" r="1.8" fill="#fff"/><circle cx="18" cy="17" r="1.8" fill="#fff"/>
+          </g>
+        </defs>
+
+        <!-- Section frames are separate from the hit areas so each channel is inspectable. -->
+        <g aria-hidden="true">
+          <g data-members="capture align robot">
+            <rect class="ac-strip" x="6" y="14" width="1308" height="106" rx="13" data-small="3 5 414 96"/>
+            <g class="ac-band" transform="translate(24 67)" data-small="14 26">
+              <rect x="0" y="-14" width="28" height="28" rx="6"/>
+              <text class="ac-letter" x="14" y="6">A</text>
+              <text class="ac-band-name" x="40" y="6" data-en="One-Time Scene Setup">一次场景构建</text>
+            </g>
+          </g>
+          <g class="ac-band ac-band-b" data-members="track sync policy physics render ar" transform="translate(24 155)" data-small="14 126">
+            <rect x="0" y="-14" width="28" height="28" rx="6"/>
+            <text class="ac-letter" x="14" y="6">B</text>
+            <text class="ac-band-name ac-wide" x="40" y="6" data-en="Real-Time Human-in-the-Loop Symbiosis">实时人机交互闭环</text>
+            <text class="ac-band-name ac-mini" x="40" y="6" data-en="Real-time interaction">实时人机交互闭环</text>
+          </g>
+          <g class="ac-band ac-band-c" data-members="evaluate optimize" transform="translate(24 536)" data-small="36 445">
+            <rect x="0" y="-14" width="28" height="28" rx="6"/>
+            <text class="ac-letter" x="14" y="6">C</text>
+            <text class="ac-band-name ac-wide" x="40" y="6" data-en="Cross-Trial Evaluation|&amp; Policy Learning">跨轮次评测与策略优化</text>
+            <text class="ac-band-name ac-mini" x="40" y="6" data-en="Policy learning">跨轮次优化</text>
+          </g>
+
+          <g data-members="track ar">
+            <rect class="ac-frame" x="14" y="190" width="302" height="294" rx="15" data-small="3 161 106 250"/>
+            <path class="ac-rule" d="M15 245H315M203 364H290" data-small="M4 212H108"/>
+            <text class="ac-column ac-wide" x="165" y="226" data-en="Physical Space · Human in AR">真实空间与真人交互</text>
+            <text class="ac-column ac-mini" x="56" y="192" data-en="Physical|space">真实空间</text>
+          </g>
+          <g data-members="sync render">
+            <rect class="ac-frame ac-hub" x="440" y="175" width="414" height="323" rx="16" data-small="137 149 132 270"/>
+            <path class="ac-head" d="M440 246V191Q440 175 456 175H838Q854 175 854 191V246Z" data-small="M137 212V161Q137 149 149 149H257Q269 149 269 161V212Z"/>
+            <path class="ac-rule" d="M464 364H830" data-small="M150 311H256"/>
+            <g class="ac-wide ac-wordmark">
+              <rect x="485" y="189" width="43" height="43" rx="11" fill="white"/>
+              <use href="#ac-symbol" transform="translate(489 193) scale(.73)"/>
+              <text class="ac-brand" x="543" y="220" data-en="SymbioSim Core Hub">SymbioSim 核心同步中枢</text>
+            </g>
+            <g class="ac-mini">
+              <rect x="189" y="155" width="28" height="28" rx="7" fill="white"/>
+              <use href="#ac-symbol" transform="translate(191 157) scale(.5)"/>
+              <text class="ac-brand" x="203" y="202">SymbioSim</text>
+            </g>
+          </g>
+          <g data-members="policy physics">
+            <rect class="ac-frame" x="962" y="190" width="320" height="294" rx="15" data-small="296 161 105 250"/>
+            <text class="ac-column ac-wide" x="1122" y="226" data-en="Virtual Simulation &amp; Policy">虚拟仿真与策略执行</text>
+            <text class="ac-column ac-mini" x="348.5" y="192" data-en="Virtual|simulation">虚拟仿真</text>
+          </g>
+        </g>
+
+        <!-- Each directed edge drives the display, animation and inspection graph. -->
+        <g class="ac-edges" aria-hidden="true">
+          <g data-link="capture align"><path d="M500 67H556" data-small="M120 68H143"/></g>
+          <g data-link="align robot"><path d="M884 67H940" data-small="M273 68H296"/></g>
+          <g data-link="align sync"><path d="M647 102V171" data-small="M251 91V145"/></g>
+          <g data-link="robot policy"><path d="M1122 102V186" data-small="M349 91V157"/></g>
+
+          <g data-link="track sync" data-loop="1" class="ac-lane">
+            <path d="M316 300H435" data-small="M109 257H134"/>
+            <text x="378" y="287" data-en="Motion stream">人体运动序列</text>
+          </g>
+          <g data-link="sync policy" data-loop="1" class="ac-lane">
+            <path d="M854 300H971" data-small="M269 257H297"/>
+            <text x="914" y="287" data-en="Aligned pose">同步人体状态</text>
+          </g>
+          <g data-link="policy physics" data-loop="1">
+            <path d="M1010 345V386" data-small="M324 299V319"/>
+            <text x="1061" y="370" data-en="Actions">控制指令</text>
+          </g>
+          <g data-link="physics policy" data-loop="1">
+            <path d="M1148 391V349" data-small="M373 322V302"/>
+            <text x="1206" y="370" data-en="Observations">状态观测</text>
+          </g>
+          <g data-link="physics render" data-loop="1" class="ac-lane">
+            <path d="M970 430H859" data-small="M296 365H272"/>
+            <text x="914" y="417" data-en="Robot state">机器人状态</text>
+          </g>
+          <g data-link="render ar" data-loop="1" class="ac-lane">
+            <path d="M440 430H321" data-small="M137 365H112"/>
+            <text x="378" y="417" data-en="AR overlay">虚实融合画面</text>
+          </g>
+          <g data-link="ar track" data-loop="1">
+            <path d="M61 430H57Q34 430 34 407V323Q34 300 57 300H66" data-small="M56 324V298"/>
+            <text x="122" y="370" data-en="Human response">真人即时响应</text>
+          </g>
+
+          <g data-link="ar evaluate" data-loop="2">
+            <path d="M277 484V586Q277 614 305 614H438" data-small="M18 411V484Q18 500 34 500H44"/>
+            <text x="361" y="600" data-en="Ratings &amp; preferences">参与者评分与偏好</text>
+          </g>
+          <g data-link="render evaluate" data-loop="2">
+            <path d="M647 498V566" data-small="M203 419V466"/>
+            <text class="ac-logs" x="663" y="539" data-en="Motion &amp; task logs">人机动作与任务日志</text>
+          </g>
+          <g data-link="evaluate optimize" data-loop="2">
+            <path d="M786 614H918" data-small="M214 500H246"/>
+            <text x="854" y="600" data-en="Trial feedback">评测数据与反馈</text>
+          </g>
+          <g data-link="optimize policy" data-loop="2">
+            <path d="M1174 614H1278Q1305 614 1305 587V327Q1305 300 1278 300H1273" data-small="M386 500H401Q414 500 414 487V268Q414 257 403 257H399"/>
+            <text x="1236" y="589" data-en="New policy|for the next trial">更新策略|进入下一轮实验</text>
+          </g>
+        </g>
+
+        <!-- Document order follows the clockwise trial, then the learning loop. -->
+        <g class="ac-nodes">
+          <g class="ac-node" data-node="capture" data-band="A" transform="translate(385 67)" data-small="67 68" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-115" y="-35" width="230" height="70" rx="12" data-small="-53 -23 106 46"/>
+            <use class="ac-glyph" href="#ac-scan" x="-94" y="-16"/>
+            <text class="ac-name" x="-51" y="-3" data-en="Scene capture">真实场景采集</text>
+            <text class="ac-tag" x="-51" y="20" data-en="RGB-D / depth scan">RGB-D / 深度扫描</text>
+            <text class="ac-short" y="5" data-en="Scene|capture">场景采集</text>
+          </g>
+          <g class="ac-node" data-node="align" data-band="A" transform="translate(722 67)" data-small="210 68" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-162" y="-35" width="324" height="70" rx="12" data-small="-63 -23 126 46"/>
+            <use class="ac-glyph" href="#ac-align" x="-141" y="-16"/>
+            <text class="ac-name" x="-93" y="-3" data-en="3D reconstruction &amp; alignment">三维重建与空间配准</text>
+            <text class="ac-tag" x="-93" y="20" data-en="3DGS · Frame alignment · USD">3DGS · 虚实坐标对齐 · USD</text>
+            <text class="ac-short" y="5" data-en="Reconstruct|&amp; align">重建与配准</text>
+          </g>
+          <g class="ac-node" data-node="robot" data-band="A" transform="translate(1117 67)" data-small="353 68" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-173" y="-35" width="346" height="70" rx="12" data-small="-53 -23 106 46"/>
+            <use class="ac-glyph" href="#ac-arm" x="-139" y="-16"/>
+            <text class="ac-name" x="-89" y="-3" data-en="Simulation &amp; robot setup">仿真环境与机器人配置</text>
+            <text class="ac-tag" x="-89" y="20" data-en="Scene assets · Task initialization">场景资产 · 任务初始化</text>
+            <text class="ac-short" y="5" data-en="Robot &amp;|task setup">仿真配置</text>
+          </g>
+
+          <g class="ac-node" data-node="track" data-band="B" transform="translate(165 300)" data-small="56 257" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-96" y="-45" width="235" height="90" rx="9" data-small="-49 -41 98 81"/>
+            <use class="ac-glyph" href="#ac-body" x="-89" y="-16"/>
+            <text class="ac-name" x="-46" y="-4" data-en="Motion capture">真人动作捕捉</text>
+            <text class="ac-tag" x="-46" y="22" data-en="Track position and pose">实时追踪人体位置与姿态</text>
+            <text class="ac-short" y="21" data-en="Motion|capture">动作捕捉</text>
+          </g>
+          <g class="ac-node ac-channel" data-node="sync" data-band="B" transform="translate(647 300)" data-small="203 257" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-196" y="-48" width="392" height="100" rx="10" data-small="-61 -41 122 88"/>
+            <use class="ac-glyph" href="#ac-sync" x="-175" y="-16"/>
+            <text class="ac-name" x="-122" y="-4" data-en="Pose mapping &amp; sync">人体位姿映射与同步</text>
+            <text class="ac-tag" x="-122" y="23" data-en="Coordinate transform · Low-latency sync">虚实坐标变换 · 低延迟时间同步</text>
+            <text class="ac-short" y="21" data-en="Pose mapping|&amp; sync">位姿映射与同步</text>
+          </g>
+          <g class="ac-node" data-node="policy" data-band="B" transform="translate(1122 300)" data-small="348.5 257" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-147" y="-50" width="294" height="95" rx="10" data-small="-48.5 -42 97 84"/>
+            <use class="ac-glyph" href="#ac-plug" x="-84" y="-32"/>
+            <text class="ac-name" x="20" y="-9" data-en="User Policy Plug-in">开放策略插件</text>
+            <text class="ac-tag" y="21" data-en="Built-in policies or your own algorithm">内置交互策略 · 一键接入自定义算法</text>
+            <text class="ac-short" y="21" data-en="User policy|plug-in">策略插件</text>
+          </g>
+          <g class="ac-node" data-node="physics" data-band="B" transform="translate(1122 430)" data-small="348.5 365" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-147" y="-39" width="294" height="78" rx="10" data-small="-48.5 -43 97 84"/>
+            <use class="ac-glyph" href="#ac-engine" x="-16" y="-16"/>
+            <text class="ac-name" y="-5">NVIDIA Isaac Sim<tspan data-en=" · External physics engine"> · 外部物理仿真引擎</tspan></text>
+            <text class="ac-tag" y="20" data-en="Dynamics · Collisions · State readout">动力学计算 · 碰撞检测 · 状态读取</text>
+            <text class="ac-short" y="21"><tspan x="0" y="12">NVIDIA</tspan><tspan x="0" y="30">Isaac Sim</tspan></text>
+          </g>
+          <g class="ac-node ac-channel" data-node="render" data-band="B" transform="translate(647 430)" data-small="203 365" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-196" y="-54" width="392" height="109" rx="10" data-small="-61 -47 122 92"/>
+            <use class="ac-glyph" href="#ac-render" x="-175" y="-16"/>
+            <text class="ac-name" x="-122" y="-4" data-en="AR rendering &amp; logging">AR 呈现与交互记录</text>
+            <text class="ac-tag" x="-122" y="23" data-en="Headset overlay · Motion and event logs">按头显视点叠加虚拟机器人 · 同步记录动作与事件</text>
+            <text class="ac-short" y="21" data-en="AR rendering|&amp; logging">AR 呈现与记录</text>
+          </g>
+          <g class="ac-node" data-node="ar" data-band="B" transform="translate(165 430)" data-small="56 365" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-96" y="-45" width="235" height="90" rx="9" data-small="-49 -40 98 81"/>
+            <use class="ac-glyph" href="#ac-ar" x="-89" y="-16"/>
+            <text class="ac-name" x="-46" y="-4" data-en="AR interaction">AR 交互体验</text>
+            <text class="ac-tag" x="-46" y="22" data-en="First-person AR view">第一人称观察虚拟机器人</text>
+            <text class="ac-short" y="21" data-en="AR|interaction">AR 交互</text>
+          </g>
+          <g class="ac-node" data-node="evaluate" data-band="C" transform="translate(614 614)" data-small="130.5 500" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-172" y="-44" width="344" height="88" rx="12" data-small="-83.5 -30 167 60"/>
+            <use class="ac-glyph" href="#ac-chart" x="-151" y="-16"/>
+            <text class="ac-name" x="-103" y="-4" data-en="Web trials &amp; policy evaluation">Web 实验管理与多策略评测</text>
+            <text class="ac-tag" x="-103" y="21" data-en="3D replay · Compare metrics · Export">三维同步回放 · 指标对比 · 数据导出</text>
+            <text class="ac-short" y="5" data-en="Web trials &amp;|policy evaluation">Web 实验与评测</text>
+          </g>
+          <g class="ac-node" data-node="optimize" data-band="C" transform="translate(1048 614)" data-small="318 500" tabindex="0" role="button" aria-pressed="false" aria-controls="ac-inspector">
+            <rect class="ac-card" x="-126" y="-44" width="252" height="88" rx="12" data-small="-68 -30 136 60"/>
+            <use class="ac-glyph" href="#ac-learn" x="-111" y="-16"/>
+            <text class="ac-name" x="-67" y="-4" data-en="Policy improvement">反馈驱动的策略优化</text>
+            <text class="ac-tag" x="-67" y="21" data-en="Learn from trial feedback">利用交互数据迭代改进策略</text>
+            <text class="ac-short" y="5" data-en="Policy|improvement">反馈驱动优化</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <figcaption id="ac-inspector">
+      <div class="ac-summary" role="status" aria-atomic="true">
+        <svg class="ac-inspect-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#ac-sync"/></svg>
+        <div class="ac-text">
+          <div class="ac-identity">
+            <strong class="ac-module">总体架构</strong>
+            <span class="ac-badge" hidden></span>
+          </div>
+          <p class="ac-desc"></p>
+        </div>
+        <div class="ac-io" hidden>
+          <div><span data-en="Input">输入</span><b class="ac-in"></b></div>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg>
+          <div><span data-en="Output">输出</span><b class="ac-out"></b></div>
+        </div>
+      </div>
+      <span class="ac-hint" id="ac-help">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v4M3 6h4m5-4-1 4M2 12l4-1m3-2 12 5-5 2-2 5Z"/></svg>
+        <span>悬停查看 · 点击固定</span>
+      </span>
+      <button class="ac-unpin" type="button" hidden aria-label="取消固定" data-aria="Unpin module">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </figcaption>
+  </figure>
+</div>
 </section>
 <section id="cases" class="tint"><div class="wrap section">
 <h2 class="title" data-en="Use Cases">应用案例</h2>
@@ -231,7 +547,10 @@
 </div></article></section>
 <section class="wrap section ruled" id="team"><h2 class="title" data-en="Team">团队</h2>
 <div class="institutions"><div class="logos">
-<img src="assets/university.png" loading="lazy" alt="山东大学" data-alt="Shandong University"><span>×</span><img loading="lazy" src="assets/leju.jpeg" alt="乐聚机器人" data-alt="Leju Robotics"></div>
+  <img src="assets/university.svg" loading="lazy" alt="山东大学" data-alt="Shandong University">
+  <span>×</span>
+  <img src="assets/leju.svg" loading="lazy" alt="乐聚机器人" data-alt="Leju Robotics">
+</div>
 <p data-en="SymbioSim is a joint research project by Shandong University and Leju Robotics on how humanoid robots perform tasks in spaces shared with people.">山东大学与乐聚机器人联合研发 SymbioSim，面向具身智能研究社区，研究人形机器人在与人共享的空间中执行任务的仿真与评测方法。</p></div>
 </section>
 </main>
@@ -242,8 +561,9 @@
 <div class="reelBody"><div id="screen"><video id="demo" data-clip="15" controls playsinline muted preload="none" poster="assets/still15.jpg" src="assets/demo15.mp4"></video></div>
 <div id="playlist" role="group" aria-label="演示列表" data-aria="Demo playlist"></div></div>
 </dialog>
-<dialog id="viewer" aria-label="系统架构大图 / Architecture diagram">
-<div class="viewTop"><strong id="imageTitle" hidden></strong><div id="viewerTabs" class="switcher archswitch" role="group" aria-label="架构视图" data-aria="Architecture views"></div>
+<dialog class="ac-dialog" aria-labelledby="ac-title"></dialog>
+<dialog id="viewer" aria-labelledby="imageTitle">
+<div class="viewTop"><strong id="imageTitle"></strong>
 <div class="toolset"><button id="less" aria-label="缩小" data-aria="Zoom out">−</button><button id="fit" data-en="Fit">适应窗口</button><output id="zoomLevel" aria-label="缩放比例" data-aria="Zoom level">100%</output><button id="more" aria-label="放大" data-aria="Zoom in">+</button><button id="exitViewer" aria-label="关闭" data-aria="Close">×</button></div></div>
 <div id="canvas" tabindex="0"><img id="largeFig" alt="" draggable="false"></div></dialog>
 <dialog id="notice" aria-labelledby="modalTitle">
