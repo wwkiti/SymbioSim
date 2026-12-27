@@ -2,7 +2,7 @@
 
 English | [简体中文](README_ZH.md)
 
-[SymbioSim Home](../README.md) · [IP and connection settings for both projects](../docs/vr_pc_setup.md)
+[SymbioSim Home](../README.md) · [Installation](#installation-and-startup) · [Web viewer walkthrough](#using-the-viewer) · [PC and PICO connection settings](../docs/vr_pc_setup.md)
 
 EmbodiedAR is a web viewer for observing and recording human and robot motion and playing robot motion in VR. It receives full-body skeleton data from Pico, generates an SMPL body mesh and displays the person, Kuavo S53 robot and scene in the browser. It can play S53 motions, replay recordings and send motion to the headset.
 
@@ -65,11 +65,31 @@ The prebuilt `ui-assets/` directory is included, so normal use requires no Node.
 
 ## Using the viewer
 
-1. Start the service and enter the browser workspace. You can load and preview local robot motion offline.
-2. Place S53 JSON files you have permission to use in `kuavo_s53_data/`. Loading previews the first frame. Click Play to advance the motion.
-3. Click **连接设备** (Connect devices) to enable device communication. Pico sends skeletons over UDP, and the VR client connects to the computer's TCP server. Click Play after VR connects to send S53 motion.
-4. Place scenes in `scene/`, refresh the list in **场景与显示** (Scene and display) and choose a file. Register the scene coordinates before loading. The viewer uses them as supplied.
-5. Use **录制与回放** (Record and replay) to record the current state. After stopping, wait for the save to finish before loading the recording. Exit recording replay to control standalone S53 motion playback again.
+Open [the workspace](http://127.0.0.1:8081) and press `Esc` to skip the handshake. Move the pointer to the **left edge** or tap the chevron to open the drawer. The screenshots follow a local `sit_on_chair.json` from first movement to seated pose. Use your own authorized files.
+
+### 1. Preview an S53 motion · 控制
+
+1. Put an S53 JSON file in `kuavo_s53_data/`. Click **控制** to refresh the motion list and select the file under **机器人动作**. For offline use, skip **连接设备** (Connect devices).
+2. Click **加载** (Load) to inspect frame 0. Click **▶** (Play) to start, then use the same button to pause. Drag the timeline to seek or choose **0.5×**, **1×** or **2×**.
+3. For live VR, click **连接设备** first. PICO sends skeletons over UDP and the VR client connects to the PC over TCP. Wait for the VR connection before pressing Play to send motion to the headset.
+
+![The Control drawer shows the selected JSON, playback buttons, timeline and speed next to Kuavo S53 on the grid](../docs/assets/web_ui_control.png)
+
+### 2. Check the chair position · 场景与显示
+
+- **Load the room.** Put a pre-registered 3DGS file (`.ply`, `.splat`, `.spz`, `.ksplat`) or triangular PLY mesh in `scene/`. Scroll down in **控制**, refresh the list beside the selector and choose the file. The viewer uses its coordinates directly. See [all supported formats](visualization/frontend/web_viewer/README.md#scene-files).
+- **Inspect the pose.** In **自由** (Free), drag to orbit, right-drag to pan and scroll to zoom. Try a side view just before the robot sits. **机器人** (Robot) and **真人** (Human) switch to first-person views when the corresponding pose is available.
+- **Compare views.** Toggle **显示三维场景** to hide or show the room. The grid stays on and the body models follow the incoming data. The moon or sun at the top of the drawer switches between light and dark themes.
+
+![Scene and Display showing the refresh button, loaded 3dgs_registered.ply and room visibility switch as the S53 bends its knees](../docs/assets/web_ui_scene_display.png)
+
+### 3. Review a trial · 录制与回放
+
+1. With body tracking and robot motion available, click **开始录制** (Start recording) to capture both. Click **结束录制** (End recording) and wait for the file to finish saving. The offline example below contains only the robot.
+2. Select `Recording-<timestamp>.json.gz` and click **打开回放** (Open replay). Use the separate replay timeline to scrub back to the chair and watch at **0.5×**. Check where the hips meet the seat and whether the feet stay on the floor.
+3. Click **退出回放** (Exit replay) to re-enable standalone S53 controls. Pausing a replay keeps it open.
+
+![A saved 201-frame robot recording in the dark theme, paused at 3.4 seconds with half-speed replay selected](../docs/assets/web_ui_record_replay.png)
 
 ### Network ports
 

@@ -1,16 +1,28 @@
+<div align="center">
+
 # SymbioSim
 
-An AR platform and toolbox for humanoid robot research, now being prepared for open-source release.
+**An AR platform and toolbox for humanoid robot research**<br>
+Inspect an interaction in the lab, then replay it from any angle in a browser.
 
 English | [简体中文](README_ZH.md)
 
-[![Project Page — Coming Soon](https://img.shields.io/badge/Project_Page-Coming_Soon-536878)](#7-examples) [![Paper — Coming Soon](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-citation) · [Quick Start](#3-quick-start) · [Modules](#5-modules) · [Add Your Method](#6-add-your-method) · [Citation](#8-citation) · [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey)](#10-documentation--notices)
+[![Project Page — Coming Soon](https://img.shields.io/badge/Project_Page-Coming_Soon-536878)](#7-examples) [![Paper — Coming Soon](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-citation) [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey)](#10-documentation--notices)
+
+[Quick Start](#3-quick-start) · [Web Viewer Walkthrough](#web-viewer-walkthrough) · [Architecture](#4-system-structure) · [Modules](#5-modules) · [Add Your Method](#6-add-your-method) · [Citation](#8-citation)
+
+</div>
 
 ## 1. Project Overview
 
-When a humanoid sits down in AR, does it meet the real chair at the right height and position? SymbioSim brings the reconstructed room, the robot trajectory and human motion into a common frame so researchers can inspect where an interaction succeeds or fails.
+When a humanoid sits down in AR, does it meet the real chair at the right height? SymbioSim brings the room scan, robot trajectory and human motion into a shared coordinate frame. Pause just before the robot sits and rotate the view to check how its hips line up with the seat.
 
-This repository is the integration point for independent research methods and their results. **Today you can** replay motion in a browser or build the PICO client from Unity source. The standalone reconstruction, registration, motion generation and evaluation tools are being defined in [Modules](#5-modules). The goal is to turn recorded trials into structured feedback for the next experiment.
+| PICO · AR passthrough | Web · 3DGS replay |
+| :---: | :---: |
+| <img src="docs/assets/demo_ar_passthrough.jpg" width="460" alt="A researcher wearing a PICO headset and the corresponding view of a waving Kuavo S53 in the lab"> | <img src="docs/assets/demo_3dgs_replay.jpg" width="460" alt="An SMPL body and Kuavo S53 shaking hands in a reconstructed room"> |
+| A researcher waves to the virtual S53 in the lab. | A third-person replay of a human–robot handshake. |
+
+**Try the prototype** with [EmbodiedAR](EmbodiedAR/README.md) on a PC, or build [KuavoCon](KuavoCon/README.md) from Unity source for PICO. The toolbox is being prepared for open-source release. The [research modules](#5-modules) describe how independent methods can share results and turn recorded trials into feedback for the next experiment.
 
 ## 2. Highlights
 
@@ -53,7 +65,7 @@ With the models in place, run this in the same shell on a trusted network.
 bash start_web_viewer.sh
 ```
 
-Open [the local viewer](http://127.0.0.1:8081). Leave **连接设备** (Connect devices) off. Select `waist_demo.json` or your own S53 motion, click **加载** (Load) to preview the first frame, then press **Play**. You can pause, seek or replay a saved session under **录制与回放** (Record and replay).
+Open [the local viewer](http://127.0.0.1:8081). For offline use, skip **连接设备** (Connect devices). Select `waist_demo.json` or your own S53 motion, click **加载** (Load) to preview frame 0, then press **▶** (Play). The [illustrated walkthrough](#web-viewer-walkthrough) shows how to add a room and review a recording.
 
 ### Mode 2. Live AR and full-body capture
 
@@ -79,6 +91,13 @@ Go to [Add Your Method](#6-add-your-method). You can test a reconstruction, alig
 
 ## 4. System Structure
 
+![Proposed SymbioSim architecture linking real-world capture, AR synchronization, simulation and feedback across trials](docs/assets/architecture_en.png)
+
+**Proposed platform architecture.** The **EmbodiedAR** web viewer and recording tools are available, along with **KuavoCon** Unity source for PICO. Hardware validation is pending. The `modules/*` folders are placeholders for standalone tools, with alignment integration underway. USD export, Isaac Sim integration and the policy learning loop are planned.
+
+<details>
+<summary>Repository layout and implementation status</summary>
+
 ```text
 SymbioSim/
 |-- modules/
@@ -90,6 +109,8 @@ SymbioSim/
 |-- KuavoCon/             [Source]         Unity client for PICO
 `-- docs/                 [Available]      Setup guides and shared protocol
 ```
+
+</details>
 
 ## 5. Modules
 
@@ -121,12 +142,72 @@ For example, if a chair landmark exceeds the distance threshold in the [sample r
 
 ## 7. Examples
 
-The **Project Page** will host the full gallery and videos. Until then, use these local walkthroughs.
+### Web Viewer Walkthrough
+
+Follow the S53 from standing to sitting. Press `Esc` to skip the opening handshake, then move the pointer to the **left edge** to open the drawer. Select any screenshot for a closer look.
+
+<table>
+<tr>
+<td width="58%">
+
+[![Control drawer with the S53 motion paused at 0.7 seconds above the floor grid](docs/assets/web_ui_control.png)](docs/assets/web_ui_control.png)
+
+</td>
+<td>
+
+**1 · Control (控制)**
+
+For an offline preview, skip **连接设备**. For live VR, click it and wait for the headset to connect before playing.
+
+**Select S53 JSON → 加载 (Load) → ▶ (Play)**. Loading previews frame 0. Press the same button to pause, drag the timeline to seek or choose **0.5×**, **1×** or **2×**.
+
+</td>
+</tr>
+<tr>
+<td width="58%">
+
+[![Scene and Display with 3dgs_registered.ply loaded and the S53 lowering toward the chair](docs/assets/web_ui_scene_display.png)](docs/assets/web_ui_scene_display.png)
+
+</td>
+<td>
+
+**2 · Scene & Display (场景与显示)**
+
+Scroll down in **控制**. Refresh the list and select a registered 3DGS file (`.ply`, `.splat`, `.spz`, `.ksplat`) or a PLY mesh. Toggle **显示三维场景** to compare the room with the bare grid.
+
+In **自由** (Free), drag to orbit, right-drag to pan and scroll to zoom. **机器人** (Robot) and **真人** (Human) switch viewpoints when pose data is available. The moon or sun switches between light and dark themes.
+
+</td>
+</tr>
+<tr>
+<td width="58%">
+
+[![Record and Replay in dark mode with the robot seated and the saved session paused at 3.4 seconds](docs/assets/web_ui_record_replay.png)](docs/assets/web_ui_record_replay.png)
+
+</td>
+<td>
+
+**3 · Record & Replay (录制与回放)**
+
+With tracking active, use **开始录制** (Start) and **结束录制** (End) to save the human and robot motion. Wait for saving to finish, select `Recording-<timestamp>.json.gz` and click **打开回放**.
+
+Drag the replay timeline back to the moment the robot sits. Watch at **0.5×** to check the seat height. Click **退出回放** (Exit replay) to return to S53 motion controls.
+
+</td>
+</tr>
+</table>
+
+> [!NOTE]
+> These screenshots use a local `sit_on_chair.json` and a robot-only recording. The scene, motion and recording are outside Git. Only the room has a visibility switch. The viewer shows the robot and human when it has data for them, and the grid stays on.
+
+### More examples
+
+The **Project Page** will host the full gallery and videos.
 
 | Example | Available now | Showcase status |
 | --- | --- | --- |
 | S53 sitting in a reconstructed room | [Scene and motion walkthrough](#mode-3-example-3dgs-scene-and-custom-data) | Video pending |
-| Live human and robot motion | [PICO workflow](#mode-2-live-ar-and-full-body-capture) | Screenshots pending |
+| Live human and robot motion | [PICO workflow](#mode-2-live-ar-and-full-body-capture) · [Prototype views](#1-project-overview) | Hardware verification pending |
 | Registration error | [Illustrative JSON report](modules/evaluation/README.md) | Measured report pending |
 
 ## 8. Citation
