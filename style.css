@@ -23,7 +23,7 @@ button,a,.player,.pub,.news article {
 }
 a:hover,button:hover { color:var(--blue) }
 :focus-visible { outline:3px solid var(--blue); outline-offset:4px }
-button svg { width:21px; height:21px; flex:none }
+button svg,a.btn svg { width:21px; height:21px; flex:none }
 img,video { display:block; max-width:100% }
 .wrap { width:87%; max-width:1280px; margin:auto }
 .headerIn,.logo,nav,.lang,.btn,.actions,.links,.logos,.base,.menu,.pills,

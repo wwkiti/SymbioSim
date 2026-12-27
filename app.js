@@ -435,13 +435,10 @@ const copy = $('#copy'), body = $('#body');
 const copyLabel = () => local('复制 BibTeX', 'Copy BibTeX');
 function showNotice(title, citation) {
   $('#modalTitle').textContent = title;
-  const content = document.createElement(citation ? 'pre' : 'p');
-  content.textContent = citation || local(
-    '首个开源版本 v0.1 正在准备中。代码仓库尚未公开，发布后这里将提供源码、部署说明和示例数据。',
-    'The v0.1 repository is not public yet. Source code, setup instructions, and sample data will be linked here at release.'
-  );
+  const content = document.createElement('pre');
+  content.textContent = citation;
   body.replaceChildren(content);
-  copy.hidden = !citation;
+  copy.hidden = false;
   copy.textContent = copyLabel();
   openDialog(notice);
 }
@@ -461,7 +458,6 @@ copy.onclick = async () => {
   if (!citation.isConnected) return;
   copy.textContent = success ? local('已复制', 'Copied') : local('已选中，请手动复制', 'Selected — copy manually');
 };
-$('#github').onclick = () => showNotice('SymbioSim · GitHub');
 $('#cite').onclick = () => showNotice('BibTeX', `@inproceedings{chen2025symbridge,
   title = {SymBridge: A Human-in-the-Loop Cyber-Physical Interactive System for Adaptive Human-Robot Symbiosis},
   author = {Haoran Chen and Yiteng Xu and Yiming Ren and Yaoqin Ye and Xinran Li and Ning Ding and Yuxuan Wu and Yaoze Liu and Peishan Cong and Ziyi Wang and Bushi Liu and Yuhan Chen and Zhiyang Dou and Xiaokun Leng and Manyi Li and Yuexin Ma and Changhe Tu},
