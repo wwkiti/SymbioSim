@@ -1,0 +1,42 @@
+# Python environments and generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Frontend development output (ui-assets is a runtime deliverable)
+node_modules/
+test-results/
+playwright-report/
+
+# Local settings and credentials
+.idea/
+.vscode/
+.codex
+.agents/
+.aws/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+*.tmp
+
+# Local assets: distribution rights must be confirmed separately
+/smpl/data/
+/smpl/*.obj
+/smpl/*.txt
+/smpl/*.json
+/robot/
+/scene/
+/kuavo_s53_data/
+/kuavo_s53_data_video/
+/S53_office_5_examples/
+/visualization/recordings/
+
+# Source distribution output
+/dist/

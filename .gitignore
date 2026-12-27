@@ -1,0 +1,73 @@
+# Local archives and presentation materials
+/EmbodiedAR.zip
+/KuavoCon.zip
+/EmbodiedAR_Project_Page_Report.pptx
+/project_page_assets/
+
+# OS, editors and temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+.vs/
+*.swp
+*.tmp
+*.log
+*~
+
+# Local configuration and signing credentials
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+*.pem
+
+# Unity outputs only. Keep Assets, Packages, ProjectSettings and UnityPackages.
+/KuavoCon/[Ll]ibrary/
+/KuavoCon/[Tt]emp/
+/KuavoCon/[Oo]bj/
+/KuavoCon/[Ll]ogs/
+/KuavoCon/[Bb]uild/
+/KuavoCon/[Bb]uilds/
+/KuavoCon/[Uu]ser[Ss]ettings/
+/KuavoCon/[Mm]emory[Cc]aptures/
+/KuavoCon/[Rr]ecordings/
+/KuavoCon/.gradle/
+*.apk
+*.aab
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+
+# Python environments, caches, tests and packaging
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.tox/
+.nox/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.ipynb_checkpoints/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+/EmbodiedAR/build/
+/EmbodiedAR/dist/
+
+# EmbodiedAR/.gitignore also excludes local robot, scene and motion data.
+# Track the SMPL download guide only. Model parameters stay local.
+/EmbodiedAR/smpl/**/*.pkl
+/EmbodiedAR/smpl/**/*.npz
+
+# Frontend dependencies and test output. Keep ui-assets and vendor/three/build.
+node_modules/
+test-results/
+playwright-report/

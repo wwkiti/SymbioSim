@@ -1,0 +1,177 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('embodiedar-opening-seen', '1'));
+});
+
+async function openPanel(page) {
+  await page.mouse.move(2, 400);
+  await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await page.mouse.move(150, 200);
+}
+
+async function mockRuntime(page) {
+  const calls = [];
+  const motion = { loaded: false, playing: false, filename: '', position_seconds: 0, duration_seconds: 2, speed: 1, fps: 30, robot_frame_count: 61, frame_index: 0, vr_status: 'idle' };
+  const playback = { mode: 'live', loaded: false, playing: false, duration_seconds: 12, position_seconds: 0, speed: 1 };
+  const recording = { active: false, state: 'idle', saving: [] };
+  await page.route('https://cdn.jsdelivr.net/npm/three@0.180.0/**', async route => {
+    const name = new URL(route.request().url()).pathname.split('three@0.180.0/')[1];
+    await route.fulfill({ contentType: 'text/javascript', body: await readFile(path.resolve('node_modules/three', name), 'utf8'), headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.route('https://sparkjs.dev/**', route => route.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: `import { Group, Box3, Vector3 } from 'three'; export class SparkRenderer extends Group {} export class SplatMesh extends Group { initialized = Promise.resolve(); dispose(){} getBoundingBox(){return new Box3(new Vector3(-2,-2,0),new Vector3(2,2,2))} }` }));
+  await page.route('**/state', route => route.fulfill({ json: { system_status: 'DISCONNECTED', components: {}, timestamp: Date.now() / 1000, human: null, robot: null, robot_motion: motion } }));
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url()).pathname;
+    const post = route.request().method() === 'POST';
+    const payload = post ? route.request().postDataJSON() : {};
+    if (post) calls.push({ url, payload });
+    if (url === '/api/s53-motions') return route.fulfill({ json: { ok: true, filenames: ['motion.json'] } });
+    if (url === '/api/scenes') return route.fulfill({ json: { ok: true, filenames: [] } });
+    if (url === '/api/recordings') return route.fulfill({ json: { ok: true, recordings: [{ filename: 'sample.json.gz', duration_seconds: 12, human_frame_count: 120, robot_frame_count: 120 }] } });
+    if (url === '/api/robot-motion/load') Object.assign(motion, { loaded: true, playing: false, filename: payload.filename, position_seconds: 0, vr_status: 'prepared' });
+    if (url === '/api/robot-motion/play') Object.assign(motion, { playing: true, vr_status: 'sending' });
+    if (url === '/api/robot-motion/pause') Object.assign(motion, { playing: false, vr_status: 'paused' });
+    if (url === '/api/robot-motion/stop') Object.assign(motion, { playing: false, position_seconds: 0, vr_status: 'stopped' });
+    if (url === '/api/robot-motion/seek') motion.position_seconds = payload.time;
+    if (url === '/api/robot-motion/speed') motion.speed = payload.speed;
+    if (url === '/api/playback/load') Object.assign(playback, { mode: 'playback', loaded: true, filename: payload.filename });
+    if (url === '/api/playback/play') playback.playing = true;
+    if (url === '/api/playback/pause') playback.playing = false;
+    if (url === '/api/playback/stop') Object.assign(playback, { playing: false, position_seconds: 0 });
+    if (url === '/api/playback/exit') Object.assign(playback, { mode: 'live', loaded: false, playing: false });
+    if (url === '/api/playback/seek') playback.position_seconds = payload.time;
+    if (url === '/api/playback/speed') playback.speed = payload.speed;
+    if (url === '/api/recording/start') Object.assign(recording, { active: true, state: 'recording' });
+    if (url === '/api/recording/stop') Object.assign(recording, { active: false, state: 'idle' });
+    await route.fulfill({ json: { ok: true, robot_motion: motion, recording, playback } });
+  });
+  return calls;
+}
+
+test('new panel retains separate JSON loading, playback and scene controls', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const calls = await mockRuntime(page);
+  await page.goto('/');
+  await expect(page).toHaveTitle('EmbodiedAR · 人机交互可视化系统');
+  await expect(page.locator('.brand h1')).toHaveText('EmbodiedAR');
+  await openPanel(page);
+  await expect(page.locator('#connect-devices')).toBeEnabled();
+  const rewind = page.locator('#s53-motion-rewind');
+  await expect(rewind).toBeDisabled();
+  await expect(page.locator('#s53-motion-load')).toBeEnabled();
+  await page.locator('#s53-motion-load').click();
+  await expect(page.locator('#s53-motion-status')).toContainText('已加载，等待播放');
+  expect(calls.filter(call => call.url === '/api/robot-motion/play')).toHaveLength(0);
+  const toggle = page.locator('#s53-motion-toggle');
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAttribute('aria-label', '播放动作');
+  await expect(toggle.locator('[data-motion-icon="play"]')).toBeVisible();
+  await expect(toggle.locator('[data-motion-icon="pause"]')).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-label', '暂停动作');
+  await expect(toggle.locator('[data-motion-icon="pause"]')).toBeVisible();
+  await expect(toggle.locator('[data-motion-icon="play"]')).toBeHidden();
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-label', '播放动作');
+  await expect(toggle).toBeEnabled();
+  const slider = page.getByRole('slider', { name: '动作位置' });
+  await expect(slider).toBeEnabled();
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => calls.some(call => call.url === '/api/robot-motion/seek' && call.payload.time > 0)).toBe(true);
+  await expect(toggle).toBeEnabled();
+  const seeksBeforeClick = calls.filter(call => call.url === '/api/robot-motion/seek').length;
+  const track = page.locator('#tab-controls [data-slot="slider-track"]');
+  await track.click({ position: { x: (await track.boundingBox()).width * 0.6, y: 3 } });
+  await expect.poll(() => calls.some(call => call.url === '/api/robot-motion/seek' && call.payload.time > 0.5)).toBe(true);
+  await expect(toggle).toBeEnabled();
+  expect(calls.filter(call => call.url === '/api/robot-motion/seek')).toHaveLength(seeksBeforeClick + 1);
+  await rewind.click();
+  await expect.poll(() => calls.filter(call => call.url === '/api/robot-motion/seek' && call.payload.time === 0).length).toBe(1);
+  await expect(toggle).toHaveAttribute('aria-label', '播放动作');
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect.poll(() => calls.filter(call => call.url === '/api/robot-motion/play').length).toBe(2);
+  await expect(toggle).toHaveAttribute('aria-label', '暂停动作');
+  await expect(rewind).toBeEnabled();
+  await rewind.click();
+  await expect.poll(() => calls.filter(call => call.url === '/api/robot-motion/seek' && call.payload.time === 0).length).toBe(2);
+  await expect(toggle).toHaveAttribute('aria-label', '暂停动作');
+  await expect(page.locator('#s53-motion-stop')).toHaveCSS('border-left-width', '0px');
+  await page.locator('[data-motion-speed="2"]').click();
+  await expect.poll(() => calls.some(call => call.url === '/api/robot-motion/speed' && call.payload.speed === 2)).toBe(true);
+  await expect(page.getByText('显示人体骨架')).toHaveCount(0);
+  await expect(page.locator('#scene-select')).toBeVisible();
+  await page.locator('#theme-toggle').click();
+  await expect(page.locator('html')).toHaveClass('dark');
+  expect(errors).toEqual([]);
+});
+
+test('panel and theme remain accessible if the 3D renderer fails', async ({ page }) => {
+  await page.route('**/main.js', route => route.abort());
+  await page.goto('/');
+  await openPanel(page);
+  await expect(page.locator('#renderer-error')).toBeVisible();
+  await page.getByRole('tab', { name: '录制与回放' }).click();
+  await expect(page.locator('#recording-start')).toBeVisible();
+  await page.locator('#theme-toggle').click();
+  await expect(page.locator('html')).toHaveClass('dark');
+  await page.mouse.move(900, 500);
+  await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('recording controls and timeline remain functional across tab switches', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const calls = await mockRuntime(page);
+  await page.goto('/');
+  await openPanel(page);
+  await page.getByRole('tab', { name: '录制与回放' }).click();
+  await expect(page.locator('#recording-start')).toBeEnabled();
+  const toggle = page.locator('#playback-toggle');
+  const rewind = page.locator('#playback-rewind');
+  await expect(toggle).toBeDisabled();
+  await expect(rewind).toBeDisabled();
+  await page.locator('#recording-start').click();
+  await expect(page.locator('#recording-stop')).toBeEnabled();
+  await page.locator('#recording-stop').click();
+  await page.locator('#recording-select').selectOption('sample.json.gz');
+  await page.getByRole('tab', { name: '控制', exact: true }).click();
+  await page.getByRole('tab', { name: '录制与回放' }).click();
+  await expect(page.locator('#recording-select')).toHaveValue('sample.json.gz');
+  await page.locator('#playback-load').click();
+  const slider = page.getByRole('slider', { name: '回放位置' });
+  await expect(slider).toBeEnabled();
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => calls.some(call => call.url === '/api/playback/seek' && call.payload.time > 0)).toBe(true);
+  await expect(rewind).toBeEnabled();
+  await rewind.click();
+  await expect.poll(() => calls.filter(call => call.url === '/api/playback/seek' && call.payload.time === 0).length).toBe(1);
+  await expect(toggle).toHaveAttribute('aria-label', '播放回放');
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-label', '暂停回放');
+  await expect(toggle.locator('[data-playback-icon="pause"]')).toBeVisible();
+  await expect(toggle.locator('[data-playback-icon="play"]')).toBeHidden();
+  await expect(rewind).toBeEnabled();
+  await rewind.click();
+  await expect.poll(() => calls.filter(call => call.url === '/api/playback/seek' && call.payload.time === 0).length).toBe(2);
+  await expect(toggle).toHaveAttribute('aria-label', '暂停回放');
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-label', '播放回放');
+  await expect(toggle.locator('[data-playback-icon="play"]')).toBeVisible();
+  await expect(page.locator('#playback-stop')).toHaveCSS('border-left-width', '0px');
+  await expect(page.locator('#playback-stop')).toBeEnabled();
+  await page.locator('#playback-stop').click();
+  await expect.poll(() => calls.some(call => call.url === '/api/playback/stop')).toBe(true);
+  await expect(page.locator('#playback-exit')).toBeEnabled();
+  await page.locator('#playback-exit').click();
+  expect(errors).toEqual([]);
+});

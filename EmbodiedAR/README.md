@@ -1,0 +1,135 @@
+# EmbodiedAR
+
+[两端共同的 IP 与连接配置](../README.md)
+
+EmbodiedAR 是面向人体与机器人动作观察、记录和 VR 联动的 Web 可视化工具。它接收 Pico 全身骨骼数据，生成 SMPL 人体网格，在浏览器中展示 Kuavo S53 机器人、人体及场景，并支持 S53 动作播放、录制回放和向 VR 发送动作。
+
+**发布状态：源码整理阶段，项目许可证待定。** 当前保留指定的场景与动作 demo；SMPL 参数由使用者从官方取得。第三方组件遵循各自许可证，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。
+
+## 功能
+
+- Pico UDP 骨骼输入、坐标变换和 SMPL 人体显示。
+- Kuavo S53 的 27 关节动作 JSON 加载、预览、播放、暂停、定位及倍速。
+- Web 与 VR 共用动作时钟，通过 TCP JSON Lines 发送 Unity 坐标系下的动作。
+- 人体与机器人状态录制、异步保存及回放。
+- 浏览本地 PLY 网格、点云与高斯场景；支持深浅主题和触屏控制面板。
+
+本工程提供接收端和 Web 查看器，配套 VR 源码见 [KuavoCon](../KuavoCon/README.md)。项目不包含机器人硬件控制栈、训练流程或人体到机器人动作重定向算法。
+
+## 安装与启动
+
+以下命令在项目根目录执行。参考依赖来自现有 Python 3.8.20 环境；新建环境可使用 Python 3.10。该依赖组合包含旧版 SMPL/Chumpy，不应直接假设兼容 Python 3.11 及以上。
+
+```bash
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### 获取并放置 SMPL 模型
+
+模型文件已从当前目录移除，下载说明也放在 [模型原目录](smpl/data/vibe_data/README.md)。
+
+1. 打开 [SMPL 官方网站](https://smpl.is.tue.mpg.de/)，注册并登录，接受相应许可后进入 Downloads 下载模型；[官方许可说明](https://smpl.is.tue.mpg.de/modellicense.html)。
+2. 准备兼容的中性模型，放到项目根目录下的 `smpl/data/vibe_data/SMPL_NEUTRAL.pkl`。默认查看器只使用中性模型；`SMPL_MALE.pkl` 和 `SMPL_FEMALE.pkl` 可选。
+3. 单独准备辅助回归器 `smpl/data/vibe_data/J_regressor_extra.npy`，不要假设官方模型下载包已包含它。其来源与兼容版本仍待维护者补充。
+4. 准备 `robot/kuavos53/urdf/biped_s53.urdf` 及其引用的 `robot/kuavos53/meshes/*.STL`。
+
+```text
+smpl/data/vibe_data/
+├── SMPL_NEUTRAL.pkl       # 必需：自行从官方取得兼容模型
+├── J_regressor_extra.npy  # 必需：另行取得辅助回归器
+├── SMPL_MALE.pkl          # 可选
+└── SMPL_FEMALE.pkl        # 可选
+```
+
+模型下载包的文件名可能不同，须核对类型及格式；当前尚未验证最新官方模型与本项目的兼容性。SMPL 参数文件不作为项目公开分发内容。本地已有文件可继续用于开发，最后手动打包时需排除它们。详细要求见 [资产准备说明](docs/assets.md#smpl-下载说明)。
+
+安装依赖后，按 [资产准备说明](docs/assets.md) 放置自行取得授权的 SMPL 模型、辅助回归器及 S53 URDF/STL。**完整后端启动时就会加载人体模型和机器人模型；仅安装 Python 依赖不能启动完整查看器。** 场景、实测动作和历史录制则是可选项。
+
+```bash
+bash start_web_viewer.sh
+# 或
+python visualization/run_web_viewer_only.py
+```
+
+浏览器打开 [本地查看器](http://127.0.0.1:8081)。启动脚本使用当前 Python 环境，不自动激活 Conda；需要指定解释器时：
+
+```bash
+PYTHON=/path/to/environment/bin/python bash start_web_viewer.sh
+```
+
+已包含预构建的 `ui-assets/`，正常运行不需要 Node.js。修改前端时需要安装 Node.js（可使用 22 或 24）并重新构建，步骤见 [前端文档](visualization/frontend/web_viewer/README.md)。
+
+## 使用流程
+
+1. 启动服务，进入浏览器工作区。未连接设备时可加载并预览本地机器人动作。
+2. 将有权使用的 S53 JSON 放到 `kuavo_s53_data/`。加载只预览首帧，点击播放后动作才开始推进。
+3. 需要设备联动时点击“连接设备”：Pico 向电脑发送 UDP 骨骼数据，VR 客户端连接电脑的 TCP 服务。VR 连接后点击播放才会发送 S53 动作。
+4. 将场景放到 `scene/`，在“场景与显示”刷新并选择。场景坐标须事先配准，查看器不会自动配准。
+5. 在“录制与回放”记录当前状态，停止后等待保存完成，再加载录制回放。进入录制回放后，需要先退出才能控制独立的 S53 动作播放。
+
+### 网络端口
+
+| 用途 | 协议 | 默认地址 | 配置方式 |
+| --- | --- | --- | --- |
+| Web 页面与 HTTP API | TCP / HTTP | `0.0.0.0:8081` | 当前入口脚本内指定 |
+| Pico 骨骼接收 | UDP | `0.0.0.0:10086` | 环境变量 `PICO_TRACKER_PORT` |
+| Web 向 VR 发送动作 | TCP | `0.0.0.0:10086` | 当前后端常量 `VR_TCP_PORT` |
+
+UDP 与 TCP 可使用相同端口号。例如 `PICO_TRACKER_PORT=10087 bash start_web_viewer.sh` 只改变 Pico 接收端口。HTTP 和设备接口目前没有登录认证或 TLS，请在受信任的本地网络运行。服务启动不会自动连接设备，点击“连接设备”才启动设备监听。
+
+## 实测演示
+
+演示资源为 `scene/3dgs_registered.ply`（约 392 MiB）和 `kuavo_s53_data/sit_on_chair_corrected.json`，按以下步骤使用：
+
+1. 按上文准备 SMPL 中性模型、辅助回归器及 S53 URDF/STL，安装依赖并启动服务。
+2. 打开 `http://127.0.0.1:8081`，在场景选择器刷新并选择 `3dgs_registered.ply`，等待加载完成。大场景需要较多浏览器内存和加载时间。
+3. 在动作选择器加载 `sit_on_chair_corrected.json`，检查首帧预览后点击播放。浏览器预览无需连接 VR。
+4. 如需头显联动，按 [共同连接指南](../README.md) 设置 IP、启动设备监听并连接，再播放动作。
+
+场景使用文件自身坐标，不自动配准。当前未重新验收这组场景与动作共同播放的空间对齐效果；演示动作不作为真实机器人硬件指令。目前未指定配套视频。
+
+最终由维护者手动打包，保留以上两个 demo；其他采集资产的发布范围另行确认。
+
+## 项目结构
+
+```text
+EmbodiedAR/
+├── pico_tracker/                 # Pico 协议、骨骼校验、坐标和 SMPL 转换
+├── smpl/                        # SMPL Python 封装；data/ 为本地授权资产
+├── visualization/
+│   ├── backend/                 # HTTP、设备连接、动作、录制和回放
+│   ├── human/                   # Pico 数据生产与人体网格生成
+│   ├── robot/                   # S53 动作解析、运动学与 VR 编码
+│   ├── frontend/web_viewer/     # React UI、Three.js/Spark、预构建资源
+│   └── run_web_viewer_only.py   # 启动入口
+├── docs/                        # 中文文档
+├── licenses/                    # 第三方许可文本
+└── start_web_viewer.sh          # 使用当前环境启动
+```
+
+本地 `robot/`、`scene/`、`kuavo_s53_data/`、`kuavo_s53_data_video/` 和 `visualization/recordings/` 是资产或运行数据目录，不进入源码分发包。
+
+## 文档与开发
+
+| 文档 | 内容 |
+| --- | --- |
+| [架构与数据流](docs/architecture.md) | 模块职责、Pico 接入、录制与接口 |
+| [资产准备](docs/assets.md) | 必需模型、目录布局与缺失资产排查 |
+| [S53 数据及 Web/VR 协议](../docs/通信协议.md) | 字段、关节顺序、坐标转换与播放规则 |
+| [前端开发](visualization/frontend/web_viewer/README.md) | 构建、界面边界与浏览器测试 |
+| [贡献指南](CONTRIBUTING.md) | 开发验证、问题反馈与变更范围 |
+| [第三方说明](THIRD_PARTY_NOTICES.md) | 外部代码、许可证与待核对项 |
+
+文档仅保留中文说明。
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest pico_tracker/test_smpl_conversion.py visualization/backend/test -q
+```
+
+部分测试会使用本地 TCP 回环连接；协议与文件响应测试使用合成数据，不需要分发实测动作或模型。完整查看器启动仍需要授权资产。测试要求和仅使用标准库测试框架的命令见贡献指南。
+
+最终由维护者手动打包当前项目，并保留父目录的共同连接指南和统一通信协议。打包时排除 SMPL 模型参数、未选中的本地采集数据、缓存、依赖安装目录及本地配置；保留源码、文档、前端预构建资源和上述两个演示文件。项目许可证和第三方分发核对仍待完成。
+

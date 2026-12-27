@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/LabAnchorStartup.unity
+    guid: f32b1c7d1bfd462f88f345359a3fb1d4
+  - enabled: 1
+    path: Assets/Scenes/AnchorCalibration.unity
+    guid: 78f76008d375402dabf9bf3f293bfbd6
+  - enabled: 1
+    path: Assets/Scenes/RobotKuavoInteractor.unity
+    guid: 35ac74785ff994a4a8849d9dc87a4ae5
+  m_configObjects:
+    Unity.XR.PICO.LivePreview.Settings: {fileID: 11400000, guid: 19b505a192f27624f9efa68b646a64cb, type: 2}
+    Unity.XR.PXR.Settings: {fileID: 11400000, guid: b188c95fdfbe14347b9994d665a5b741, type: 2}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 6382c6445286dfd498b83c2fcd8ae00d, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 3c7e508fab2565f4d81389fcb55a18c1, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 37dde89e7b9ae284aa7e5b8a4bc46bf2, type: 2}

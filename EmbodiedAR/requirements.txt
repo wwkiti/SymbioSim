@@ -1,0 +1,8 @@
+# Reference versions from the existing Python 3.8.20 environment.
+# Use Python 3.8-3.10 for this legacy SMPL dependency set.
+numpy==1.23.5
+scipy==1.10.1
+torch==2.4.1
+smplx==0.1.28
+yourdfpy==0.0.60
+chumpy==0.70
