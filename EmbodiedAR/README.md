@@ -2,7 +2,7 @@
 
 English | [简体中文](README_ZH.md)
 
-[IP and connection settings for both projects](../README.md)
+[SymbioSim Home](../README.md) · [IP and connection settings for both projects](../docs/vr_pc_setup.md)
 
 EmbodiedAR is a web viewer for observing and recording human and robot motion and playing robot motion in VR. It receives full-body skeleton data from Pico, generates an SMPL body mesh and displays the person, Kuavo S53 robot and scene in the browser. It can play S53 motions, replay recordings and send motion to the headset.
 
@@ -88,7 +88,7 @@ The example uses `scene/3dgs_registered.ply` (about 392 MiB) and `kuavo_s53_data
 1. Prepare the neutral SMPL model, regressor and S53 URDF/STL files, install the dependencies and start the service.
 2. Open `http://127.0.0.1:8081`, refresh the scene selector and choose `3dgs_registered.ply`. Wait for it to load. Large scenes need additional browser memory and loading time.
 3. Load `sit_on_chair_corrected.json` in the motion selector, check the first-frame preview and click Play. Browser previews work without VR.
-4. To use a headset, follow the [shared connection guide](../README.md) to set the IP, start the listeners and connect VR before playing the motion.
+4. To use a headset, follow the [shared connection guide](../docs/vr_pc_setup.md) to set the IP, start the listeners and connect VR before playing the motion.
 
 The viewer uses the scene's own coordinates without automatic registration. Spatial alignment of this scene and motion during playback has not been revalidated. The demo motion is for visualization only. Do not send it as commands to a physical robot. No companion video has been specified.
 
@@ -133,4 +133,4 @@ python -m pytest pico_tracker/test_smpl_conversion.py visualization/backend/test
 
 Some tests use local TCP loopback connections. Protocol and file response tests use synthetic data and require no distribution of captured motions or models. The full viewer still needs licensed assets. The contribution guide lists test prerequisites and commands for the standard-library test suite.
 
-The maintainers will package the project manually and keep the shared connection guide and protocol from the parent directory. Exclude SMPL parameters, unselected capture data, caches, installed dependencies and local configuration. Retain the source, documentation, prebuilt frontend assets and two designated demo files. The project license and third-party distribution review are still pending.
+The maintainers will package the project manually and keep the shared connection guides and protocol from `../docs/`. Exclude SMPL parameters, unselected capture data, caches, installed dependencies and local configuration. Retain the source, documentation, prebuilt frontend assets and two designated demo files. The project license and third-party distribution review are still pending.

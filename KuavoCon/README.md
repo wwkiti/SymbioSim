@@ -2,7 +2,7 @@
 
 English | [简体中文](README_ZH.md)
 
-[IP and connection settings for both projects](../README.md)
+[SymbioSim Home](../README.md) · [IP and connection settings for both projects](../docs/vr_pc_setup.md)
 
 KuavoCon is the Unity VR client for EmbodiedAR, targeting PICO 4 Ultra. It receives S53 robot motion from the web service and displays the robot in the headset. It uses spatial anchors to establish the laboratory coordinate system and sends the user's skeleton to the Python receiver over UDP.
 
@@ -64,7 +64,7 @@ Keep `sendJson` disabled. Unity's `JsonUtility` serializes Vector3 and Quaternio
 ## Usage and documentation
 
 - The [spatial anchor guide](docs/spatial_anchor_guide.md) (Chinese) covers two-point calibration, recovery, recalibration and controller buttons.
-- The [shared connection guide](../README.md) covers IP settings, ports, startup order and troubleshooting.
+- The [shared connection guide](../docs/vr_pc_setup.md) covers IP settings, ports, startup order and troubleshooting.
 - The [VR client architecture](docs/architecture.md) (Chinese) describes modules, scene transitions and data flow between threads.
 - The [S53, web and VR protocol](../docs/communication_protocol.md) (Chinese) describes data formats and coordinate conversions.
 

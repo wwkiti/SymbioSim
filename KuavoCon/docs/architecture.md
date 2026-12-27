@@ -1,6 +1,6 @@
 # VR 客户端架构
 
-[项目首页](../README_ZH.md) · [两端连接配置](../../README_ZH.md) · [统一通信协议](../../docs/communication_protocol.md)
+[项目首页](../README_ZH.md) · [两端连接配置](../../docs/vr_pc_setup_zh.md) · [统一通信协议](../../docs/communication_protocol.md)
 
 KuavoCon 是面向 PICO 4 Ultra 的 Unity Android 应用。它通过空间锚点建立实验室坐标系，接收并显示 S53 机器人动作，同时将佩戴者的全身骨骼发送给 Web/Python 端。
 

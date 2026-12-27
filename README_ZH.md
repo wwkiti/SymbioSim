@@ -1,167 +1,166 @@
-# SymbioSim · EmbodiedAR 与 KuavoCon 的连接与配置
+# SymbioSim
+
+面向人形机器人研究的 AR 平台与工具箱，正在筹备开源发布。
 
 [English](README.md) | 简体中文
 
-SymbioSim 包含两个通过局域网通信的工程。下文用 `SymbioSim/` 表示仓库根目录，本地文件夹也可以叫 `Kuavo/`。
+[![项目主页 · 即将上线](https://img.shields.io/badge/Project_Page-Coming_Soon-536878)](#7-示例展示) [![论文 · 即将发布](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-引用说明) · [快速开始](#3-快速开始) · [核心模块](#5-核心模块) · [接入你的方法](#6-接入你的方法--扩展指南) · [引用说明](#8-引用说明) · [![许可证待定](https://img.shields.io/badge/License-TBD-lightgrey)](#10-详细文档与说明)
 
-```text
-SymbioSim/
-├── README.md                       # 英文连接与配置指南
-├── README_ZH.md                    # 中文连接与配置指南
-├── docs/communication_protocol.md  # 两端共用的数据协议
-├── EmbodiedAR/                     # 电脑端 Python/Web 服务
-└── KuavoCon/                       # PICO 头显端 Unity 项目
-```
+## 1. 项目概览
 
-**VR 端两处目标 IP 都填写运行 EmbodiedAR 的电脑的局域网 IPv4。Web 端监听连接，无需填写头显 IP。** 以下以电脑 IP `192.168.1.100` 为例，使用时替换为实际地址；不要照抄示例地址。
+人形机器人坐下时，能否准确落在真实椅面上？SymbioSim 将重建的房间、机器人轨迹和人体动作放在同一坐标系中，方便研究者回看交互过程，定位偏差出现的时刻和位置。
 
-使用前请先阅读 [AR 端设备兼容性要求](KuavoCon/README_ZH.md#设备兼容性)：完整流程依赖 PICO 空间锚点，人体动捕还需要 Motion Tracker 和 24 关节全身模式。当前未完成此次整理后的真机验收。
+本仓库是各研究模块的统一入口，也负责汇集和展示实验结果。**目前可用**的是浏览器回放工具和 PICO 的 Unity 客户端源码。独立的重建、配准、动作生成和评估工具正在规划或集成，进展见[核心模块](#5-核心模块)。后续将把实验记录整理成结构化报告，为下一轮算法改进提供依据。
 
-## 1. 先确认网络与电脑 IP
+## 2. 核心特性
 
-电脑和 PICO 接入可互通的局域网。连接同一个普通路由器通常最方便；访客 Wi-Fi/AP 隔离可能阻止设备互通。
+- **AR 可视化** — 在浏览器中查看机器人，或通过 PICO 空间锚点将机器人放到实验室中。
+- **三维重建** — 查看自己的算法导出的三维高斯泼溅（3DGS）场景或网格。
+- **空间配准** — 用两个地面标记将已配准场景的原点、方向与实验室对应起来。
+- **机器人交互** — 同时查看夸父 S53 机器人动作与实时或录制的人体动作。
+- **评估与反馈** — 现已支持录制回看，自动指标计算和报告生成仍在规划中。
+- **可扩展工具箱** — 独立开发、测试一个方法，再将输出交给其他模块使用。
 
-在运行 Web 服务的电脑上查询 IPv4：
+## 3. 快速开始
 
-```bash
-# Linux：查看无线网或有线网接口的 IPv4
-ip -4 addr
-# 也可快速列出本机地址
-hostname -I
-```
+**需要 VR 头显吗？不需要。** 首次体验建议使用电脑浏览器。只有头显实时交互和人体动捕需要 PICO 设备。
 
-Windows 可用 `ipconfig`，macOS 可在系统网络设置查看当前连接的 IPv4。选择能从头显访问的 Wi-Fi/以太网地址，避开 Docker、虚拟网卡或与头显不互通的 VPN 地址。存在多个地址时，以连接头显所在网络的网卡为准。
-
-| 地址 | 在本项目中的含义 |
-| --- | --- |
-| `192.168.1.100` | 本文示例电脑地址；实际填写你自己的 IPv4 |
-| `127.0.0.1` / `localhost` | 当前设备自己；可用于电脑本机浏览器，不能用于头显连接另一台电脑 |
-| `0.0.0.0` | 服务端监听所有本机 IPv4 网卡；不要将它填写为 VR 连接目标 |
-
-电脑 IP 变化后需要同步修改 VR 配置并重新构建安装。长期使用可在路由器为电脑设置 DHCP 地址保留。
-
-## 2. 默认配置对照表
-
-| 用途 | 电脑端 EmbodiedAR | 头显端 KuavoCon |
+| 我想做什么 | 从哪里开始 | 需要准备 |
 | --- | --- | --- |
-| Web 页面和 HTTP API | 监听 `0.0.0.0:8081` | VR 不通过 8081 收发机器人/人体帧 |
-| 机器人动作 | TCP 服务监听 `0.0.0.0:10086`，连接后向 VR 发送动作 | `RobotController.host=192.168.1.100`，`port=10086`；VR 主动连接电脑 |
-| 人体动捕 | UDP 接收监听 `0.0.0.0:10086` | `BodyTrackingUdpStreamer.targetIp=192.168.1.100`，`targetPort=10086`；VR 向电脑发送 |
-| 动捕格式 | PBS3 分片接收 | `sendJson=false` |
+| 查看或回放动作 | [1. 电脑离线演示](#模式-1-电脑离线演示) **推荐首次体验** | Python、本地模型和浏览器 |
+| 在 AR 中观察机器人并采集人体动作 | [2. PICO 与电脑联动](#模式-2-pico-实时-ar-与全身动捕) | 电脑端环境、兼容头显和动捕追踪器 |
+| 加载示例场景或自己的数据 | [3. 场景与动作](#模式-3-示例-3dgs-场景与自定义数据) | 电脑端环境和本地 PLY 或 S53 JSON |
+| 接入自己的算法 | [4. 自定义模块](#模式-4-自定义模块) | 方法实现和测试输入 |
 
-TCP 和 UDP 是不同协议，可以同时使用端口号 10086。机器人动作数据从电脑到 VR，但 TCP 连接由 VR 发起。两条通道使用同一个电脑 IP。
+### 模式 1. 电脑离线演示
 
-## 3. 在 Unity 中修改 VR 配置
-
-使用 **Unity 2022.3.62f3** 打开 `KuavoCon/`，等待包解析和资源导入。保留 `UnityPackages/` 中的定制 URDF 导入包。
-
-打开场景：
-
-```text
-KuavoCon/Assets/Scenes/RobotKuavoInteractor.unity
-```
-
-### 人体 UDP 发送目标
-
-在 Hierarchy 中选择 **PicoBodyStream**，在 Inspector 的 **Body Tracking Udp Streamer** 组件中填写：
-
-| Inspector 字段 | 示例值 |
-| --- | --- |
-| Target Ip | `192.168.1.100` |
-| Target Port | `10086` |
-| Send Rate | `60`（当前场景目标发送频率） |
-| Send Json | **不勾选**，使用默认 PBS3 二进制 |
-
-### 机器人 TCP 连接目标
-
-选择场景中带 **Robot Controller** 组件的 S53 机器人对象，在 Inspector 填写：
-
-| Inspector 字段 | 示例值 |
-| --- | --- |
-| Host | `192.168.1.100` |
-| Port | `10086` |
-| Auto Reconnect | 保持启用 |
-
-该组件当前添加在场景中的 S53 预制体实例上；请在主场景中查找组件，不能只修改预制体文件后就假设场景已更新。
-
-**保存场景后，重新构建并安装 APK，设置才会进入头显应用。** 当前项目没有经此次检查确认的头显内 IP 设置界面，不应假设可以在已安装 APK 中直接改地址。Inspector 保存值优先于 C# 默认值；只改脚本中的 `DefaultHost` 或 `targetIp` 默认值，不会自动更新已有场景的序列化配置。
-
-## 4. 启动电脑端
-
-先按 [EmbodiedAR 安装说明](EmbodiedAR/README_ZH.md#安装与启动) 安装依赖，并按 [模型下载说明](EmbodiedAR/smpl/data/vibe_data/README_ZH.md) 准备 SMPL 中性模型及必需的辅助文件。完整服务在启动时就需要模型资产。
-
-从仓库根目录 `SymbioSim/` 进入电脑端目录启动：
+无需头显。使用 Bash 和 Python 3.10，从仓库根目录执行以下命令。Web 界面已预先构建。
 
 ```bash
 cd EmbodiedAR
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+**启动前**，请按[模型下载说明](EmbodiedAR/smpl/data/vibe_data/README_ZH.md)和[资产清单](EmbodiedAR/README_ZH.md#获取并放置-smpl-模型)准备文件。即使离线使用，也需要已获授权的 `SMPL_NEUTRAL.pkl`、单独取得的 `J_regressor_extra.npy`、S53 的 URDF 及其引用的所有 STL 网格。这些文件未随 Git 分发，辅助回归器和机器人资产的获取渠道仍待确认。
+
+还没有动作数据？可以在当前目录[生成并检查一段两秒的 S53 合成动作](modules/robot/README_ZH.md#试用合成动作)。即使模型尚未备齐，也能先验证动作格式。
+
+模型就绪后，在受信任的网络环境中，用同一个终端启动查看器。
+
+```bash
 bash start_web_viewer.sh
-# 也可使用当前 Python 环境直接运行：
-# python visualization/run_web_viewer_only.py
 ```
 
-电脑本机浏览器打开 [http://127.0.0.1:8081](http://127.0.0.1:8081)。同一局域网的其他设备可使用 `http://192.168.1.100:8081`，同样需替换为实际电脑地址。
+打开[本地查看器](http://127.0.0.1:8081)，无需点击**连接设备**。选择 `waist_demo.json` 或自己的 S53 动作，点击**加载**预览首帧，再点击**播放**。可以暂停、拖动进度条，或在**录制与回放**中查看已保存的记录。
 
-**在 Web 页面点击“连接设备”才会启动机器人 TCP 和人体 UDP 监听。** 仅运行 Python 服务、尚未点击该按钮时，10086 端口不会因此自动就绪。8081 页面可访问也不代表设备数据通道已经连接。
+### 模式 2. PICO 实时 AR 与全身动捕
 
-## 5. 构建、进入 VR 并播放
+1. 核对[设备兼容性](KuavoCon/README_ZH.md#设备兼容性)。项目面向支持空间锚点的 PICO 4 Ultra，全身动捕还需已标定的 PICO Motion Tracker 和 24 关节追踪模式。
+2. 按[电脑与 PICO 连接指南](docs/vr_pc_setup_zh.md)配置、构建并安装 KuavoCon。
+3. 按模式 1 启动 EmbodiedAR，点击**连接设备**，再启动头显应用并创建或恢复实验室锚点。
+4. 机器人连接后播放 S53 动作。单独确认人体追踪是否有效，录制一次交互以便回看。
 
-1. Unity 切换为 Android 构建，保留以下场景及顺序：`LabAnchorStartup` → `AnchorCalibration` → `RobotKuavoInteractor`。按 [VR 安装说明](KuavoCon/README_ZH.md#打开与构建) 构建安装。
-2. 电脑端保持运行并已点击“连接设备”。启动 VR 应用，从启动场景完成或恢复实验室空间锚点，再进入主场景。
-3. 首次标定时，右手柄 A 键依次确认地面原点、方向点；方向点沿重建场景 X 轴正方向，离原点至少 25 厘米。详细操作和失败恢复见 [空间锚点使用说明](KuavoCon/docs/spatial_anchor_guide.md)。
-4. 等待机器人 TCP 连接。人体 UDP 发送还要求锚点和身体追踪状态有效；未准备好人体不等于机器人 TCP 必然无法连接。
-5. 按 [演示步骤](EmbodiedAR/README_ZH.md#实测演示) 在本地准备好演示文件后，在 Web 选择 `3dgs_registered.ply` 场景，加载 `sit_on_chair_corrected.json`。加载只预览首帧，点击播放后才发送机器人动作。
-6. 如果先离线播放、后连接 VR，请暂停再播放。断线重连后也需再次点击播放。
+### 模式 3. 示例 3DGS 场景与自定义数据
 
-## 6. 如需更改端口
+请在本地准备有权使用的文件。**Git 仓库不包含下列两个示例。** 如目录不存在，请在 `EmbodiedAR/` 下创建。
 
-建议先用默认配置。确需调整时，按下表成对修改；当前启动入口没有 `--host` / `--port` 命令行参数。
-
-| 端口 | 电脑端修改位置 | VR 端同步修改 |
-| --- | --- | --- |
-| Pico UDP 10086 | 环境变量 `PICO_TRACKER_PORT`，设置后重启 Python 服务 | Inspector 的 Target Port |
-| 机器人 TCP 10086 | `EmbodiedAR/visualization/backend/web_viewer_server.py` 中 `VR_TCP_PORT`，修改后重启 | Inspector 的 Port |
-| HTTP 8081 | `EmbodiedAR/visualization/run_web_viewer_only.py` 中 `web_port=8081` | VR 端无需改；浏览器访问新端口 |
-
-例如只将人体 UDP 改为 10087（Bash）：
-
-```bash
-# 在 EmbodiedAR/ 目录执行
-PICO_TRACKER_PORT=10087 bash start_web_viewer.sh
-```
-
-同时将 VR 的 **Target Port** 改成 `10087`，保存并重新构建。机器人 TCP 的 **Port** 仍为 `10086`。该环境变量只改变人体 UDP 接收，不改变 TCP 或 HTTP。
-
-## 7. 连接失败时检查
-
-| 现象 | 先检查 |
+| 示例路径 | 查看器操作 |
 | --- | --- |
-| Web 页面打不开 | Python 启动日志、依赖/模型是否齐全、浏览器地址和 8081 端口 |
-| VR 连不上机器人 TCP | 两处 IP 是否为电脑实际地址、Web 是否点击连接、TCP Port、电脑防火墙 |
-| TCP 已连但机器人不动 | 是否加载并点击播放、VR 模型/关节初始化错误；中途连接时暂停再播放 |
-| 机器人正常但没有人体 | UDP Target Ip/Port、Send Json 是否关闭、锚点恢复和身体追踪状态 |
-| 两端都正常但位置偏移 | 实验室原点、方向点和场景配准；网络配置正确不代表真实空间已经对齐 |
-| 换网络后失联 | 电脑 IP 是否变化，旧 APK 是否仍保存旧 IP |
+| `scene/3dgs_registered.ply` | 在“场景与显示”中刷新列表，选择场景并等待加载。 |
+| `kuavo_s53_data/sit_on_chair_corrected.json` | 选择动作并点击加载，对照椅子检查首帧姿态，再点击播放。 |
 
-Linux 上可检查监听与状态接口：
+自己的文件可以使用其他名称，放到相同目录即可。查看器直接使用文件坐标，请提前完成场景配准，并遵循 [S53 帧格式](docs/communication_protocol.md#动作文件)。回放限制见[实测演示](EmbodiedAR/README_ZH.md#实测演示)。
 
-```bash
-# 以下监听检查应在 Web 点击“连接设备”之后进行
-ss -ltnp    # 查看 TCP 8081、10086
-ss -lunp   # 查看 UDP 10086（或你设置的端口）
-curl http://127.0.0.1:8081/api/vr/status
-curl http://127.0.0.1:8081/state
+### 模式 4. 自定义模块
+
+直接阅读[接入你的方法](#6-接入你的方法--扩展指南)。重建、配准、机器人或评估方法均可独立测试，无需启动 Web 或头显客户端。
+
+## 4. 系统结构与模块地图
+
+```text
+SymbioSim/
+|-- modules/
+|   |-- reconstruction/   [占位]     3DGS 与网格导出
+|   |-- alignment/        [集成中]   空间配准
+|   |-- robot/            [占位]     机器人本体与动作生成
+|   `-- evaluation/       [占位]     指标与反馈报告
+|-- EmbodiedAR/           [可用]     Web 演示与录制
+|-- KuavoCon/             [源码]     PICO Unity 客户端
+`-- docs/                 [可用]     连接指南与统一协议
 ```
 
-`/api/vr/status` 中的 `vr` 字段提供 TCP 连接和传输诊断。人体信息在 `/state` 中查看。UDP 没有类似 TCP 的连接握手，仅看到监听端口不能证明已收到有效人体帧。
+## 5. 核心模块
 
-电脑防火墙需允许来自头显所在网络的 **TCP 10086** 和 **UDP 10086** 入站；更改端口后按新值配置。其他设备访问 Web 页面时还需允许 TCP 8081。无需为了联调开放公网端口或关闭整个防火墙。使用独立 Pico 接收器诊断时，不要让它与 Web 同时占用同一个 UDP 端口。
+**EmbodiedAR 是可视化与评估前端**，用于检查和回放实验结果。重建、配准和动作生成均可独立运行，无需封装到 EmbodiedAR 中。
 
-## 更多文档与验证边界
+| 模块 | 职责 | 当前进展 |
+| --- | --- | --- |
+| [三维重建](modules/reconstruction/README_ZH.md) | 从相机数据导出 3DGS 场景或三角网格 | 已为导出工具预留目录 |
+| [空间配准](modules/alignment/README_ZH.md) | 根据场景和标记点输出配准场景与坐标变换 | 工具箱集成中，头显标定已在 KuavoCon 实现 |
+| [机器人](modules/robot/README_ZH.md) | 根据机器人模型和任务生成运动轨迹 | 动作生成待接入，两端已有 S53 回放功能 |
+| [评估](modules/evaluation/README_ZH.md) | 将实验记录和参考数据转为指标、失败案例和反馈 | 已提出报告格式草案 |
+| [Web 演示 · EmbodiedAR](EmbodiedAR/README_ZH.md) | 查看场景与动作，录制和回放实验 | 备齐本地资产后可用 |
+| [AR/VR 客户端 · KuavoCon](KuavoCon/README_ZH.md) | 实验室锚点定位与人体动捕推流 | 已提供 Unity 源码，待真机验收 |
 
-- [Web 项目说明](EmbodiedAR/README_ZH.md)
-- [VR 项目说明](KuavoCon/README_ZH.md)
-- [协议和坐标说明](docs/communication_protocol.md)
-- [Web 架构](EmbodiedAR/docs/architecture.md)
-- [VR 架构](KuavoCon/docs/architecture.md)
+## 6. 接入你的方法 / 扩展指南
 
-以上配置位置已与当前源码和 Unity 场景核对。本次整理没有更改现有 IP 或端口，也没有进行 Unity 构建、PICO 真机连接或空间配准验收。
+1. **选择目录。** 根据[模块表](#5-核心模块)新建 `modules/<module>/<method>/`，附上独立 README、依赖、示例输入、运行命令和测试。受限数据保留在本地。
+2. **写清输入输出。** 场景需注明单位、轴向、尺度和变换方向。轨迹需注明机器人型号、关节顺序和时间基准。查看器已支持配准后的 PLY 和 [S53 JSON](modules/robot/README_ZH.md#现有-s53-回放格式)。
+3. **做一次对照实验。** 固定输入、标定参数和方法版本，独立运行方法与测试，再与基线对比。需要时可在 EmbodiedAR 中回放结果。
+
+**[Planned / Example Interface] 以下为规划中的流程示意。** 当前尚无统一运行器或自动报告生成工具。
+
+```text
+方法（输入，配置） -> 结果 + 运行记录
+评估（结果，参考数据，运行记录） -> 指标 + 失败案例 + 改进建议
+```
+
+例如，[报告示例](modules/evaluation/README_ZH.md)中的椅子标记点距离误差超过阈值。可以检查场景尺度和方向标记，每次只调整一项设置，在同一组标记点上重跑，对比两份报告中各点的误差变化。
+
+## 7. 示例展示
+
+完整视频和图集将集中放在**项目主页**。目前可参考以下本地操作说明。
+
+| 示例 | 现有内容 | 待补充 |
+| --- | --- | --- |
+| S53 在重建房间中坐下 | [场景与动作加载步骤](#模式-3-示例-3dgs-场景与自定义数据) | 演示视频 |
+| 人体与机器人实时交互 | [PICO 联动流程](#模式-2-pico-实时-ar-与全身动捕) | 运行截图 |
+| 配准误差分析 | [示意 JSON 报告](modules/evaluation/README_ZH.md) | 实测评估报告 |
+
+## 8. 引用说明
+
+**[To be updated]** 下列 BibTeX 模板分别为浩然的论文和 SymbioSim 平台与工具箱预留，正式出版信息待补充。
+
+```bibtex
+@misc{haoran_paper,
+  author = {[To be updated]},
+  title  = {[To be updated]},
+  year   = {[To be updated]}
+}
+
+@software{symbiosim,
+  title  = {{SymbioSim}},
+  author = {[To be updated]},
+  year   = {[To be updated]},
+  url    = {https://github.com/wwkiti/SymbioSim}
+}
+```
+
+## 9. 路线图与长期维护计划
+
+- [x] **第一阶段** · 提供 Web 查看器、S53 回放、PICO 客户端源码和双语连接指南。
+- [ ] **第二阶段** · 接入重建、配准和动作生成方法，配套可复现的测试。
+- [ ] **第三阶段** · 在真机上验证锚点与全身动捕，发布基准测试输入及结构化反馈报告。
+- [ ] **长期维护** · 管理接口版本，开展回归测试，同步更新双语示例和资产说明。
+
+## 10. 详细文档与说明
+
+- [电脑与 PICO 连接及排查指南](docs/vr_pc_setup_zh.md) · [English](docs/vr_pc_setup.md) · [统一通信协议](docs/communication_protocol.md)
+- [EmbodiedAR 安装说明](EmbodiedAR/README_ZH.md) · [SMPL 模型下载说明](EmbodiedAR/smpl/data/vibe_data/README_ZH.md)
+- [KuavoCon 构建与兼容性](KuavoCon/README_ZH.md) · [空间锚点使用说明](KuavoCon/docs/spatial_anchor_guide.md)
+
+**项目许可证待定（TBD）。** 开源发布条款尚未确定，第三方代码、模型和数据仍遵循各自许可。
+
+**验证边界。** 本次整理未进行 Unity 构建或 PICO 真机验收，锚点恢复和真实空间配准精度仍需验证。演示轨迹仅用于可视化，请勿作为实体机器人控制指令。

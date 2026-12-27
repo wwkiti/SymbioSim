@@ -1,166 +1,166 @@
-# SymbioSim · Connecting EmbodiedAR and KuavoCon
+# SymbioSim
+
+An AR platform and toolbox for humanoid robot research, now being prepared for open-source release.
 
 English | [简体中文](README_ZH.md)
 
-SymbioSim connects two projects over a local network. This guide uses `SymbioSim/` for the repository root. Your local folder may have a different name, such as `Kuavo/`.
+[![Project Page — Coming Soon](https://img.shields.io/badge/Project_Page-Coming_Soon-536878)](#7-examples) [![Paper — Coming Soon](https://img.shields.io/badge/Paper-Coming_Soon-536878)](#8-citation) · [Quick Start](#3-quick-start) · [Modules](#5-modules) · [Add Your Method](#6-add-your-method) · [Citation](#8-citation) · [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey)](#10-documentation--notices)
 
-```text
-SymbioSim/
-├── README.md                       # English connection and setup guide
-├── README_ZH.md                    # Simplified Chinese connection and setup guide
-├── docs/communication_protocol.md  # Shared data protocol
-├── EmbodiedAR/                     # Python and web services on the computer
-└── KuavoCon/                       # Unity project for the PICO headset
-```
+## 1. Project Overview
 
-**Set both VR destinations to the LAN IPv4 address of the computer running EmbodiedAR.** The web service listens for connections and needs no headset address. Replace the example `192.168.1.100` throughout this guide with your computer's address.
+When a humanoid sits down in AR, does it meet the real chair at the right height and position? SymbioSim brings the reconstructed room, the robot trajectory and human motion into a common frame so researchers can inspect where an interaction succeeds or fails.
 
-Check [headset compatibility](KuavoCon/README.md#device-compatibility) first. The full workflow requires PICO spatial anchors. Body capture also requires PICO Motion Tracker and 24-joint full-body tracking. This revision has not been verified on hardware.
+This repository is the integration point for independent research methods and their results. **Today you can** replay motion in a browser or build the PICO client from Unity source. The standalone reconstruction, registration, motion generation and evaluation tools are being defined in [Modules](#5-modules). The goal is to turn recorded trials into structured feedback for the next experiment.
 
-## 1. Find the computer's LAN address
+## 2. Highlights
 
-Connect the computer and the PICO headset to a network where they can reach each other. Using the same router is usually simplest. Guest Wi-Fi or access point isolation can block traffic between devices.
+- **AR visualization** — Inspect a robot in the browser or place it in the laboratory through a PICO spatial anchor.
+- **Reconstruction** — View 3D Gaussian splatting (3DGS) scenes and meshes exported by your own pipeline.
+- **Alignment** — Match a pre-registered scene to the laboratory origin and heading using two floor markers.
+- **Robot interaction** — Play Kuavo S53 motion alongside live or recorded human movement.
+- **Evaluation and feedback** — Review recordings now. Automated metrics and reports are planned.
+- **Extensible toolbox** — Develop and test one method independently, then share its outputs with other modules.
 
-On Linux, run these commands on the computer hosting the web service.
+## 3. Quick Start
 
-```bash
-# Find the IPv4 address of the Wi-Fi or Ethernet interface
-ip -4 addr
-# List local addresses
-hostname -I
-```
+**Do I need a VR headset? No.** Start in a browser on your PC. Only live headset interaction and body capture require PICO hardware.
 
-On Windows, run `ipconfig`. On macOS, check the active connection in Network settings. If several addresses appear, choose the Wi-Fi or Ethernet interface on the headset's network. Avoid Docker, virtual adapters and VPN addresses the headset cannot reach.
-
-| Address | Meaning |
-| --- | --- |
-| `192.168.1.100` | Example computer address. Substitute your LAN IPv4 address. |
-| `127.0.0.1` / `localhost` | The device itself. Use it in a browser on the host computer. On the headset it points back to the headset. |
-| `0.0.0.0` | The server listens on all local IPv4 interfaces. Never enter this as a VR destination. |
-
-If the computer's IP changes, update both VR settings, rebuild the APK and reinstall it. A DHCP reservation on the router can keep the computer's address stable.
-
-## 2. Check the defaults
-
-| Purpose | EmbodiedAR on the computer | KuavoCon on the headset |
+| I want to… | Start here | What I need |
 | --- | --- | --- |
-| Web UI and HTTP API | Listens on `0.0.0.0:8081` | Robot and body frames use separate channels from HTTP. |
-| Robot motion | Listens on TCP `0.0.0.0:10086` and sends motion to VR during playback | Connects to `RobotController.host=192.168.1.100`, `port=10086` |
-| Body capture | Receives UDP on `0.0.0.0:10086` | Sends to `BodyTrackingUdpStreamer.targetIp=192.168.1.100`, `targetPort=10086` |
-| Body data format | Receives PBS3 fragments | `sendJson=false` |
+| Inspect or replay a motion | [1. PC demo](#mode-1-pc-demo-without-a-headset) **Recommended** | Python, local model assets and a browser |
+| See the robot in AR and capture body motion | [2. PICO + PC](#mode-2-live-ar-and-full-body-capture) | PC setup, compatible headset and trackers for capture |
+| Load an example scene or my own data | [3. Scene and motion](#mode-3-example-3dgs-scene-and-custom-data) | PC setup and local PLY or S53 JSON files |
+| Integrate an algorithm | [4. Custom module](#mode-4-custom-module) | Your method and test inputs |
 
-TCP and UDP can both use port 10086. The headset opens the TCP connection and the computer sends robot motion over it. Both channels use the same computer IP.
+### Mode 1. PC demo without a headset
 
-## 3. Configure the headset in Unity
-
-Open `KuavoCon/` in **Unity 2022.3.62f3**. Wait for Unity to resolve packages and import assets. Keep the custom URDF importer in `UnityPackages/`.
-
-Open the main scene at the following path.
-
-```text
-KuavoCon/Assets/Scenes/RobotKuavoInteractor.unity
-```
-
-### Body tracking over UDP
-
-Select **PicoBodyStream** in the Hierarchy. In the Inspector, set these fields on **Body Tracking Udp Streamer**.
-
-| Inspector field | Example value |
-| --- | --- |
-| Target Ip | `192.168.1.100` |
-| Target Port | `10086` |
-| Send Rate | `60` (target rate in the current scene) |
-| Send Json | **Unchecked** to use the default PBS3 binary format |
-
-### Robot motion over TCP
-
-Select the S53 robot object with the **Robot Controller** component in the scene.
-
-| Inspector field | Example value |
-| --- | --- |
-| Host | `192.168.1.100` |
-| Port | `10086` |
-| Auto Reconnect | Keep enabled |
-
-The component is attached to the S53 prefab instance in the main scene. Find it there and verify the scene settings even if you edited the prefab file.
-
-**Save the scene, rebuild the APK and install it on the headset to apply the settings.** This review did not confirm an in-app IP editor on the headset. Saved Inspector values take precedence over C# defaults. Editing `DefaultHost` or the `targetIp` default alone leaves existing serialized scene values unchanged.
-
-## 4. Start EmbodiedAR
-
-Follow the [installation instructions](EmbodiedAR/README.md#installation-and-startup) and the [model download guide](EmbodiedAR/smpl/data/vibe_data/README.md). The full service loads the neutral SMPL model, the auxiliary regressor and the S53 robot assets at startup.
-
-From the repository root, run the following commands.
+Use Bash and Python 3.10. From the repository root, install the viewer dependencies. The web interface is prebuilt.
 
 ```bash
 cd EmbodiedAR
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+**Before launching**, follow the [model guide](EmbodiedAR/smpl/data/vibe_data/README.md) and [asset checklist](EmbodiedAR/README.md#obtain-and-place-the-smpl-model). Even offline, startup requires a licensed `SMPL_NEUTRAL.pkl`, the separate `J_regressor_extra.npy` and the S53 URDF with all referenced STL meshes. These files are outside Git. Sources for the regressor and robot assets still need confirmation.
+
+No recorded motion yet? [Generate and validate a two-second S53 motion](modules/robot/README.md#try-a-synthetic-motion) in the same directory. The format check works even before you have the models.
+
+With the models in place, run this in the same shell on a trusted network.
+
+```bash
 bash start_web_viewer.sh
-# Alternatively, use the current Python environment directly
-# python visualization/run_web_viewer_only.py
 ```
 
-Open [http://127.0.0.1:8081](http://127.0.0.1:8081) on the computer. Other devices on the LAN can use `http://192.168.1.100:8081` with the computer's actual IP.
+Open [the local viewer](http://127.0.0.1:8081). Leave **连接设备** (Connect devices) off. Select `waist_demo.json` or your own S53 motion, click **加载** (Load) to preview the first frame, then press **Play**. You can pause, seek or replay a saved session under **录制与回放** (Record and replay).
 
-**Click 连接设备 (Connect devices) in the web UI to start the robot TCP and body UDP listeners.** Starting Python alone leaves port 10086 inactive. A working page on port 8081 confirms only that the HTTP service is reachable.
+### Mode 2. Live AR and full-body capture
 
-## 5. Build the VR app and play a motion
+1. Check [device compatibility](KuavoCon/README.md#device-compatibility). The target is PICO 4 Ultra with spatial anchors. Full-body capture needs calibrated PICO Motion Trackers and 24-joint tracking.
+2. Follow the [PC–PICO setup guide](docs/vr_pc_setup.md) to configure, build and install KuavoCon.
+3. Start EmbodiedAR as in Mode 1, click **连接设备**, then launch the headset app and create or restore the laboratory anchor.
+4. After the robot connects, play an S53 motion. Check human tracking separately and record a trial for review.
 
-1. Switch Unity to Android. Keep the scenes in this order, `LabAnchorStartup` → `AnchorCalibration` → `RobotKuavoInteractor`. Follow the [VR build instructions](KuavoCon/README.md#open-and-build-the-project) to install the app.
-2. Keep EmbodiedAR running with device listeners enabled. Start the VR app and create or restore the laboratory anchor from the startup scene before entering the main scene.
-3. For initial calibration, press **A** on the right controller to confirm the floor origin and then the direction marker. Place the marker at least **25 cm** from the origin along the reconstructed scene's positive X axis. See the [spatial anchor guide](KuavoCon/docs/spatial_anchor_guide.md) (Chinese) for calibration and recovery.
-4. Wait for the robot TCP connection. Body streaming over UDP also requires a valid anchor and body tracking state. Robot TCP can connect while body tracking is still unavailable.
-5. Prepare the [local demo files](EmbodiedAR/README.md#motion-demo). In the web UI, select `3dgs_registered.ply` and load `sit_on_chair_corrected.json`. Loading previews the first frame. Click Play to send robot motion.
-6. If you started playback offline and then connected VR, pause and resume playback. Click Play again after a disconnect and reconnect.
+### Mode 3. Example 3DGS scene and custom data
 
-## 6. Change ports if needed
+Supply authorized files locally. **Neither example is included in Git.** Create the directories under `EmbodiedAR/` if needed.
 
-Start with the defaults. If you need another port, update both ends as shown below. The current startup script has no `--host` or `--port` command-line options.
-
-| Port | Computer | Headset |
-| --- | --- | --- |
-| Pico UDP 10086 | Set `PICO_TRACKER_PORT` and restart the Python service | Update Target Port in the Inspector |
-| Robot TCP 10086 | Change `VR_TCP_PORT` in `EmbodiedAR/visualization/backend/web_viewer_server.py` and restart | Update Port in the Inspector |
-| HTTP 8081 | Change `web_port=8081` in `EmbodiedAR/visualization/run_web_viewer_only.py` | No VR change. Use the new port in the browser. |
-
-For example, to move body tracking alone to UDP 10087, run this in Bash.
-
-```bash
-# Run from EmbodiedAR/
-PICO_TRACKER_PORT=10087 bash start_web_viewer.sh
-```
-
-Set **Target Port** on the headset side to `10087`, save the scene and rebuild. Leave the robot TCP **Port** at `10086`. The environment variable affects only body UDP reception. TCP and HTTP keep their current ports.
-
-## 7. Troubleshoot the connection
-
-| Symptom | What to check first |
+| Example path | In the viewer |
 | --- | --- |
-| The web page will not open | Python startup logs, dependencies, required models, browser URL and port 8081 |
-| The headset cannot connect over TCP | Both IP settings, the Connect devices button, TCP Port and the computer's firewall |
-| TCP is connected but the robot is still | Load and play a motion. Check VR model and joint initialization errors. Pause and resume if VR connected mid-playback. |
-| The robot works but the body is missing | UDP Target Ip and Target Port, Send Json unchecked, anchor recovery and tracking state |
-| Both streams work but positions are offset | Laboratory origin, direction marker and scene registration. Network connectivity alone cannot establish spatial alignment. |
-| The connection fails after switching networks | Check for a changed computer IP and an old IP in the installed APK. |
+| `scene/3dgs_registered.ply` | Refresh **场景与显示** (Scene and display), select the scene and wait for it to load. |
+| `kuavo_s53_data/sit_on_chair_corrected.json` | Select the motion, click Load, check the first pose against the chair and press Play. |
 
-On Linux, check the listeners and status endpoints after clicking **连接设备**.
+Use your own filenames in the same directories. Register the scene in advance and follow the [S53 frame format](docs/communication_protocol.md#动作文件) (Chinese). The viewer uses the supplied coordinates. See the [motion demo](EmbodiedAR/README.md#motion-demo) for playback limits.
 
-```bash
-ss -ltnp    # TCP 8081 and 10086
-ss -lunp    # UDP 10086 or your configured port
-curl http://127.0.0.1:8081/api/vr/status
-curl http://127.0.0.1:8081/state
+### Mode 4. Custom module
+
+Go to [Add Your Method](#6-add-your-method). You can test a reconstruction, alignment, robot or evaluation method without starting either viewer.
+
+## 4. System Structure
+
+```text
+SymbioSim/
+|-- modules/
+|   |-- reconstruction/   [Placeholder]    3DGS and mesh export
+|   |-- alignment/        [In integration] Spatial registration
+|   |-- robot/            [Placeholder]    Embodiments and motion generation
+|   `-- evaluation/       [Placeholder]    Metrics and feedback reports
+|-- EmbodiedAR/           [Available]      Web demo and recording
+|-- KuavoCon/             [Source]         Unity client for PICO
+`-- docs/                 [Available]      Setup guides and shared protocol
 ```
 
-The `vr` field in `/api/vr/status` reports TCP connection and transfer diagnostics. Check `/state` for body data. UDP has no TCP-style handshake, so a listening socket alone cannot confirm receipt of valid body frames.
+## 5. Modules
 
-Allow inbound **TCP 10086** and **UDP 10086** on the computer from the headset's network, using your configured ports if different. Allow TCP 8081 if other devices need the web page. Keep the firewall enabled and the ports off the public internet. When diagnosing with a standalone Pico receiver, avoid binding it and the web service to the same UDP port at the same time.
+**EmbodiedAR is the visualization and evaluation frontend.** It lets you inspect and replay results. You can run your reconstruction, alignment and motion generation methods independently of it.
 
-## Further reading and verification limits
+| Module | Responsibility | Current status |
+| --- | --- | --- |
+| [Reconstruction](modules/reconstruction/README.md) | Camera data to a 3DGS scene or triangle mesh | Placeholder for exporters |
+| [Alignment](modules/alignment/README.md) | Scene and landmarks to a registered scene and transform | Toolkit in integration. Headset calibration lives in KuavoCon. |
+| [Robot](modules/robot/README.md) | Robot model and task to a motion trajectory | Generation planned. S53 playback exists in both clients. |
+| [Evaluation](modules/evaluation/README.md) | Trials and references to metrics, failure cases and feedback | Report format proposed |
+| [Web demo · EmbodiedAR](EmbodiedAR/README.md) | Inspect scenes and motion, record and replay sessions | Available with local assets |
+| [AR/VR client · KuavoCon](KuavoCon/README.md) | Anchor the robot in the lab and stream body tracking | Unity source available. Hardware verification pending. |
 
-- [EmbodiedAR web viewer](EmbodiedAR/README.md)
-- [KuavoCon VR client](KuavoCon/README.md)
-- [Protocol and coordinate conventions](docs/communication_protocol.md) (Chinese)
-- [Web architecture](EmbodiedAR/docs/architecture.md) (Chinese)
-- [VR architecture](KuavoCon/docs/architecture.md) (Chinese)
+## 6. Add Your Method
 
-The settings above were checked against the source and Unity scene. This update leaves the IP addresses and ports unchanged. Verification did not include a Unity build, a connection to physical PICO hardware or a spatial registration test.
+1. **Choose a folder** in the [module table](#5-modules). Add `modules/<module>/<method>/` with its own README, dependencies, example input, run command and tests. Keep restricted data local.
+2. **Document the handoff.** For a scene, specify units, axes, scale and transform direction. For a trajectory, specify the robot, joint order and time base. The viewer already accepts registered PLY and [S53 JSON](modules/robot/README.md#existing-s53-playback-format).
+3. **Run a controlled test.** Pin the input, calibration and method version. Run your method and its tests independently. Compare against a baseline and optionally replay the result in EmbodiedAR.
+
+**[Planned / Example Interface]** The following describes the intended workflow. The repository does not yet provide a shared runner or report generator.
+
+```text
+method(input, config) -> output + run metadata
+evaluate(output, reference, metadata) -> metrics + failed cases + feedback
+```
+
+For example, if a chair landmark exceeds the distance threshold in the [sample report](modules/evaluation/README.md), check scale and heading, change one setting and rerun on the same landmarks. Compare the reports to see which errors decreased.
+
+## 7. Examples
+
+The **Project Page** will host the full gallery and videos. Until then, use these local walkthroughs.
+
+| Example | Available now | Showcase status |
+| --- | --- | --- |
+| S53 sitting in a reconstructed room | [Scene and motion walkthrough](#mode-3-example-3dgs-scene-and-custom-data) | Video pending |
+| Live human and robot motion | [PICO workflow](#mode-2-live-ar-and-full-body-capture) | Screenshots pending |
+| Registration error | [Illustrative JSON report](modules/evaluation/README.md) | Measured report pending |
+
+## 8. Citation
+
+**[To be updated]** These BibTeX templates reserve entries for Haoran's paper and the SymbioSim toolbox. Publication details are pending.
+
+```bibtex
+@misc{haoran_paper,
+  author = {[To be updated]},
+  title  = {[To be updated]},
+  year   = {[To be updated]}
+}
+
+@software{symbiosim,
+  title  = {{SymbioSim}},
+  author = {[To be updated]},
+  year   = {[To be updated]},
+  url    = {https://github.com/wwkiti/SymbioSim}
+}
+```
+
+## 9. Roadmap
+
+- [x] **Phase 1** · Provide the web viewer, S53 replay, PICO client source and bilingual setup guides.
+- [ ] **Phase 2** · Integrate reconstruction, registration and motion generation methods with reproducible tests.
+- [ ] **Phase 3** · Validate anchors and full-body capture on hardware, then publish benchmark inputs and structured feedback reports.
+- [ ] **Ongoing maintenance** · Version interfaces, run regression tests and keep bilingual examples and asset notices in sync.
+
+## 10. Documentation & Notices
+
+- [PC–PICO setup and troubleshooting](docs/vr_pc_setup.md) · [简体中文](docs/vr_pc_setup_zh.md) · [Communication protocol](docs/communication_protocol.md) (Chinese)
+- [EmbodiedAR installation](EmbodiedAR/README.md) · [SMPL model guide](EmbodiedAR/smpl/data/vibe_data/README.md)
+- [KuavoCon build and compatibility](KuavoCon/README.md) · [Spatial anchor guide](KuavoCon/docs/spatial_anchor_guide.md) (Chinese)
+
+**License: TBD.** Open-source release terms are pending. Third-party code, models and datasets retain their own terms.
+
+**Verification limits.** This revision has not been built in Unity or validated on physical PICO hardware. Anchor recovery and real-world alignment remain unverified. Demo trajectories are for visualization only. Never send them to a physical robot.

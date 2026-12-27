@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-[两端共同的 IP 与连接配置](../README_ZH.md)
+[SymbioSim 首页](../README_ZH.md) · [两端共同的 IP 与连接配置](../docs/vr_pc_setup_zh.md)
 
 KuavoCon 是 EmbodiedAR 的 Unity VR 客户端，面向 PICO 4 Ultra：接收 Web 端的 S53 机器人动作，在头显显示机器人；通过空间锚点建立实验室坐标系，并将人体骨骼通过 UDP 发送给 Python 接收端。
 
@@ -64,7 +64,7 @@ SDK 要求参考 [PICO 官方硬件和软件要求](https://developer-cn.picoxr.
 ## 使用与文档
 
 - [空间锚点使用说明](docs/spatial_anchor_guide.md)：两点标定、恢复、重新标定和手柄按键。
-- [两端连接指南](../README_ZH.md)：IP、端口、启动顺序与故障定位。
+- [两端连接指南](../docs/vr_pc_setup_zh.md)：IP、端口、启动顺序与故障定位。
 - [VR 客户端架构](docs/architecture.md)：模块、场景流程和线程数据流。
 - [S53 / Web / VR 协议](../docs/communication_protocol.md)。
 
