@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SymbioSim · 面向具身智能的开源真人在环仿真平台</title>
+<meta name="description" content="SymbioSim 通过增强现实呈现人形机器人的移动、物体操作与人机交互，帮助研究人员评估机器人在与人共享的空间中如何完成任务，以及它的行为如何影响周围的人。">
+<link rel="icon" href="assets/symbol.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="currentColor" d="M9.3 6.9v10.2L18 12Z"/></symbol>
+<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .9a11.3 11.3 0 0 0-3.57 22c.56.1.77-.25.77-.54v-2.12c-3.15.68-3.81-1.34-3.81-1.34-.51-1.31-1.26-1.66-1.26-1.66-1.03-.7.08-.69.08-.69 1.14.08 1.74 1.17 1.74 1.17 1.01 1.73 2.65 1.23 3.3.94.11-.73.4-1.23.72-1.51-2.51-.29-5.15-1.26-5.15-5.6 0-1.24.44-2.25 1.17-3.04-.12-.29-.51-1.44.11-3 0 0 .95-.3 3.11 1.16a10.9 10.9 0 0 1 5.68 0C17.05 5.2 18 5.5 18 5.5c.62 1.56.23 2.71.11 3a4.4 4.4 0 0 1 1.17 3.04c0 4.35-2.65 5.31-5.17 5.59.41.35.77 1.04.77 2.1v3.13c0 .3.21.65.78.54A11.3 11.3 0 0 0 12 .9Z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></g></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 7.5v9M15 7.5v9" stroke="currentColor" stroke-width="2.6"/></symbol>
+<symbol id="cinema" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-6-13v6l5-3z"/></g></symbol>
+<symbol id="recording" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V7h7m28 0h7v7m0 20v7h-7m-28 0H3v-7"/><rect x="10" y="16" width="19" height="16" rx="3"/><path d="m29 21 9-5v16l-9-5Z"/><circle cx="15" cy="21" r="1"/></g></symbol>
+</svg>
+<header><div id="progress" aria-hidden="true"></div><div class="wrap headerIn">
+<a class="logo" href="#home"><img src="assets/symbol.svg" alt="">SymbioSim</a>
+<nav id="nav" aria-label="主导航" data-aria="Main navigation">
+  <a href="#news" data-en="News">动态</a>
+  <a href="#overview" data-en="Overview">项目介绍</a>
+  <a href="#features" data-en="Key Features">核心功能</a>
+  <a href="#architecture" data-en="Architecture">系统架构</a>
+  <a href="#cases" data-en="Use Cases">应用案例</a>
+  <a href="#publications" data-en="Publications">研究成果</a>
+  <a href="#team" data-en="Team">团队</a>
+</nav>
+<button class="lang" aria-label="Switch to English"><svg><use href="#globe"/></svg><span>EN</span></button>
+<button class="menu" aria-label="菜单" data-aria="Menu" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20" stroke="currentColor" stroke-width="2"/></svg></button>
+</div></header>
+<main>
+<section id="home" class="hero">
+<div id="heroStage">
+  <video class="cover selected" data-clip="17" src="assets/demo17.mp4" poster="assets/handshake.jpg" aria-label="握手交互" autoplay muted loop playsinline preload="metadata"></video>
+  <video class="cover" data-clip="14" src="assets/demo14.mp4" poster="assets/kitchen.jpg" aria-label="冰箱仿真" muted loop playsinline preload="none" inert></video>
+  <video class="cover" data-clip="15" src="assets/demo15.mp4" poster="assets/still15.jpg" aria-label="空间搬箱" muted loop playsinline preload="none" inert></video>
+  <video class="cover" data-clip="16" src="assets/demo16.mp4" poster="assets/still16.jpg" aria-label="三维回放" muted loop playsinline preload="none" inert></video>
+</div>
+<div class="wrap"><div class="intro">
+<h1>Symbio<span>Sim</span></h1>
+<h2 data-en="An Open-Source Human-in-the-Loop Simulation Platform for Embodied AI">面向具身智能的开源真人在环仿真平台</h2>
+<p data-en="Real environments. Real humans. Virtual robots.">真实的环境，真实的人，虚拟的机器人。</p>
+<div class="actions"><button class="primary btn" id="watch" aria-haspopup="dialog"><svg><use href="#play"/></svg><span data-en="Watch demo">观看演示</span></button><button class="btn" id="github" aria-haspopup="dialog"><svg><use href="#git"/></svg>GitHub</button></div>
+</div></div>
+<div class="heroBar" role="group" aria-labelledby="footageLabel">
+  <span id="footageLabel" data-en="Prototype footage">原型实拍</span>
+  <div class="pills">
+    <button data-clip="17" aria-pressed="true" data-en="Handshake">握手交互</button>
+    <button data-clip="14" aria-pressed="false" data-en="Fridge sim">冰箱仿真</button>
+    <button data-clip="15" aria-pressed="false" data-en="Box lifting">空间搬箱</button>
+    <button data-clip="16" aria-pressed="false" data-en="3D replay">三维回放</button>
+  </div>
+  <button id="heroPlay" class="playToggle" aria-label="暂停"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+</div>
+</section>
+<section class="wrap news" id="news">
+<h2 data-en="News">项目动态</h2><div class="releases">
+<article><time datetime="2026-12">2026.12</time><div><span data-en="SymbioSim v0.1 is in development, with a focus on AR motion playback and participant feedback.">SymbioSim v0.1 正在筹备开源，首版聚焦机器人动作的 AR 回放与真人反馈采集。</span></div></article>
+<article><time datetime="2025-12">2025.12</time><div><span data-en="Our related work ">团队前期工作 </span><a href="#publications">SymBridge</a><span data-en=" was presented at SIGGRAPH Asia 2025."> 发表于 SIGGRAPH Asia 2025，探索真人在环的人机交互仿真。</span></div></article>
+</div></section>
+<section class="wrap section overview" id="overview">
+<div><h2 class="title" data-en="Overview">项目介绍</h2>
+<p data-en="In shared spaces, robots need to adapt to where people are, what they do, and what they intend to do. People, in turn, adjust their actions in response to the robot. Studying this two-way interaction calls for real participants. Conventional simulators struggle to reproduce the variety and timing of human responses, while physical robot experiments can be costly, complex to set up, and risky.">在与人共享的环境中，机器人需要根据人的位置、动作及意图调整自身行为，而人也会根据机器人的行为作出相应的反应。这种动态的相互影响，使得真人参与对于机器人交互算法的研发与测试尤为重要。然而，现有仿真平台难以充分模拟人类灵活多样的行为及其对机器人的实时响应，而真机实验又面临成本高、部署复杂及安全风险等问题。</p>
+<p><strong data-en="SymbioSim is an open-source human-in-the-loop simulation platform for embodied AI. ">SymbioSim 是一个面向具身智能的开源真人在环仿真平台。</strong><span data-en="It reconstructs real spaces for robot simulation and uses augmented reality (AR) to bring virtual robots and their actions back into those spaces. Without deploying a physical robot, researchers can run navigation, manipulation, and human–robot interaction experiments in their own environments, collect interaction data and feedback, and use the results to test, evaluate, and improve their algorithms.">平台通过三维场景重建技术，将真实物理环境转化为机器人仿真场景，并借助增强现实技术，将虚拟机器人及其行为映射回真实空间，使真人与虚拟机器人能够在同一环境中开展交互。研究人员无需部署实体机器人，即可在自己的目标环境中开展机器人导航、物体操作及人机交互等任务实验，采集真人在环的交互数据与评价反馈，实现机器人算法的验证、评测与优化。</span></p></div>
+<figure class="overviewMedia">
+  <button class="imageView" type="button" aria-haspopup="dialog">
+    <img src="assets/overview/ar.jpg" width="1321" height="740" loading="lazy" alt="左侧为佩戴 PICO 4 Ultra 的参与者举手，右侧为透视视野中挥手的虚拟机器人。" data-alt="A participant raises a hand wearing a PICO 4 Ultra. The passthrough view shows a virtual robot waving back.">
+    <span class="badge" data-en="Prototype · AR view">原型实录 · AR 视角</span>
+  </button>
+  <div class="player">
+    <video data-clip="16" src="assets/demo16.mp4" poster="assets/overview/replay.jpg" controls muted playsinline loop preload="metadata"></video>
+    <span class="badge" data-en="Prototype · 3D replay">原型实录 · 三维回放</span>
+  </div>
+  <div class="player">
+    <video data-clip="15" src="assets/demo15.mp4" poster="assets/still15.jpg" controls muted playsinline loop preload="metadata"></video>
+    <span class="badge" data-en="Prototype · Lab manipulation">原型实录 · 实景搬箱</span>
+  </div>
+</figure>
+</section>
+<section class="tint" id="features"><div class="wrap section">
+<h2 class="title" data-en="Key Features">核心功能</h2>
+<p class="note" data-en="Features 01–04 show prototype recordings. Footage comparing policies with human participants is pending for feature 05.">01–04 展示原型实录。05 将补充真人参与的多策略对比评测录像。</p>
+<div id="featureGrid">
+<article>
+  <div class="featureCopy">
+    <div class="index">01</div>
+    <h3 data-en="Robot Task Simulation in Real-World Environments">基于真实环境的机器人任务仿真</h3>
+    <div class="eng" lang="en">Robot Task Simulation in Real-World Environments</div>
+    <p data-en="Turn a real space into an interactive simulation. Test navigation, object manipulation, and interaction tasks in a virtual model of your home, office, or lab.">将用户所在的真实环境转化为可交互的机器人仿真场景，使研究人员能够在自己的家庭、办公室或实验室所对应的虚拟环境中，开展机器人导航、物体操作及交互任务的仿真与测试。</p>
+  </div>
+  <div class="player">
+    <video data-clip="14" src="assets/demo14.mp4" poster="assets/kitchen.jpg" controls muted playsinline loop preload="metadata"></video>
+    <span class="badge" data-en="Prototype · Fridge simulation">原型实录 · 冰箱仿真</span>
+  </div>
+</article>
+<article>
+  <div class="featureCopy">
+    <div class="index">02</div>
+    <h3 data-en="In-Situ Robot Behavior Visualization">机器人行为的空间化呈现</h3>
+    <div class="eng" lang="en">In-Situ Robot Behavior Visualization</div>
+    <p data-en="Replay simulated or algorithm-generated robot motions at life size in the physical space. Inspect how the robot moves in relation to its surroundings and whether its motion fits the task.">将机器人仿真或算法生成的动作映射至真实物理空间，以真实尺度呈现虚拟机器人的运动及其与周围环境的空间关系。研究人员可以直接在目标环境中观察机器人行为，检查动作的空间合理性和任务适应性。</p>
+  </div>
+  <div class="player">
+    <video data-clip="15" src="assets/demo15.mp4" poster="assets/still15.jpg" controls muted playsinline loop preload="metadata"></video>
+    <span class="badge" data-en="Prototype · Lab manipulation">原型实录 · 实景搬箱</span>
+  </div>
+</article>
+<article>
+  <div class="featureCopy">
+    <div class="index">03</div>
+    <h3 data-en="Immersive Human-Robot Interaction">真人参与的交互体验</h3>
+    <div class="eng" lang="en">Immersive Human-Robot Interaction</div>
+    <p data-en="Share a physical space with a virtual robot through AR. Experience its actions from a first-person perspective and interact with it as it performs a task.">通过增强现实设备，使真人与虚拟机器人共享同一个物理空间，以第一人称视角体验机器人执行任务的过程，并与虚拟机器人开展交互。</p>
+    <div class="pills" id="interactionTabs" role="group" aria-label="交互视角" data-aria="Interaction view">
+      <button aria-pressed="true" data-en="3DGS handshake">3DGS 握手实录</button>
+      <button aria-pressed="false" data-en="PICO AR view">PICO AR 透视实录</button>
+    </div>
+  </div>
+  <div class="mediaPair" id="interactionMedia">
+    <div class="player">
+      <video data-clip="17" src="assets/demo17.mp4" poster="assets/handshake.jpg" controls muted playsinline loop preload="metadata"></video>
+      <span class="badge" data-en="Prototype · Handshake">原型实录 · 握手交互</span>
+    </div>
+    <button class="imageView" inert type="button" aria-haspopup="dialog">
+      <img src="assets/overview/ar.jpg" width="1321" height="740" loading="lazy" alt="左侧为佩戴 PICO 4 Ultra 的参与者举手，右侧为透视视野中挥手的虚拟机器人。" data-alt="A participant raises a hand wearing a PICO 4 Ultra. The passthrough view shows a virtual robot waving back.">
+      <span class="badge" data-en="Prototype · AR view">原型实录 · AR 视角</span>
+    </button>
+  </div>
+</article>
+<article>
+  <div class="featureCopy">
+    <div class="index">04</div>
+    <h3 data-en="Human-in-the-Loop Interaction Data Collection">真人在环的交互数据采集</h3>
+    <div class="eng" lang="en">Human-in-the-Loop Interaction Data Collection</div>
+    <p data-en="Record how a robot interacts with its surroundings, objects, and people. Synchronize these records with human motion and feedback to build datasets for training and evaluation.">同步记录机器人与场景、物体及人的交互行为，以及在场人员的动作响应与评价反馈，为机器人算法的训练与评测提供真人在环的交互数据。</p>
+  </div>
+  <div class="player">
+    <video data-clip="16" src="assets/demo16.mp4" poster="assets/still16.jpg" controls muted playsinline loop preload="metadata"></video>
+    <span class="badge" data-en="Prototype · 3D replay">原型实录 · 三维回放</span>
+  </div>
+</article>
+<article>
+  <div class="featureCopy">
+    <div class="index">05</div>
+    <h3 data-en="Human-Centered Algorithm Evaluation">以人为中心的算法评测</h3>
+    <div class="eng" lang="en">Human-Centered Algorithm Evaluation</div>
+    <p data-en="Compare behaviors produced by different algorithms in experiments with human participants. Examine how each policy performs when people act and respond in the shared space.">利用真人参与的实验环境，对不同机器人算法产生的行为进行对比和评价，研究算法在真实人类参与条件下的表现。</p>
+  </div>
+  <div class="pending" data-slot="features/eval-demo.mp4">
+    <svg aria-hidden="true"><use href="#recording"/></svg>
+    <strong data-en="Recording Pending">实拍素材待补充</strong>
+    <p data-en="Planned footage will compare how participants respond to different robot policies on the same task.">计划记录多种策略执行同一任务时，参与者的动作与反馈。</p>
+  </div>
+</article>
+</div>
+</div></section>
+<section class="wrap section" id="architecture">
+<div class="archHeading"><h2 class="title" data-en="System Architecture">系统架构</h2>
+<button class="expand" id="expand" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg><span data-en="Enlarge">放大查看</span></button></div>
+<p class="note" data-en="The proposed architecture connects real-world sensing, AR and state synchronization, and virtual robot control. NVIDIA Isaac Sim provides the external physics engine.">总体设计涵盖真实世界感知与交互、虚实融合与状态同步、虚拟机器人控制与策略学习。NVIDIA Isaac Sim 提供外部物理仿真支持。</p>
+<div id="archTabs" class="switcher archswitch" role="group" aria-label="架构视图" data-aria="Architecture views"></div>
+<figure class="architectureFig">
+<button id="archImage" aria-haspopup="dialog" aria-label="放大架构图 / Enlarge architecture diagram"></button>
+<figcaption id="archInfo" aria-live="polite"></figcaption>
+</figure>
+</section>
+<section id="cases" class="tint"><div class="wrap section">
+<h2 class="title" data-en="Use Cases">应用案例</h2>
+<p class="note" data-en="Three proposed studies explore clearing a table after breakfast. Case 01 uses a reconstructed lab as a reference for room simulation. Recordings for cases 02 and 03 are pending.">三个实验设想都围绕早餐后收拾餐桌展开。案例 01 用实验室重建录像展示室内仿真方法，案例 02、03 的实验视频待录制。</p>
+<article class="study" id="case-home-simulation">
+  <div class="studyTitle"><div class="kicker"><span data-en="Robot simulation and testing">实景机器人仿真与测试</span></div>
+    <h3 data-en="How can I run a robot experiment at my dining table?">怎样把家里的餐桌变成机器人实验场？</h3>
+  </div>
+  <div class="player">
+    <video data-clip="14" src="assets/demo14.mp4" poster="assets/still14.jpg" controls muted playsinline loop preload="metadata"></video>
+    <span class="badge" data-en="Prototype ref · Room simulation">原型实录参考 · 重建室内仿真</span>
+  </div>
+  <div class="studyText">
+    <p data-en="Scan the living room, dining area and kitchen with a depth camera. Reconstruct the layout, align collision models with the real table and chairs, then add virtual plates and a tray the robot can grasp.">用深度相机扫描客厅、餐厅和厨房，重建房间布局。给餐桌和椅子加上与实物对齐的碰撞模型，在桌面上摆放可供机器人抓取的虚拟餐盘和托盘。</p>
+    <p data-en="Run your policy in Isaac Sim to clear the plates onto the tray and carry it to the kitchen. Review the motion in AR beside the real table. Can the robot reach the plates and turn without hitting a chair?">在 Isaac Sim 中运行自己的算法，让机器人把餐盘放进托盘，再端回厨房。戴上 AR 头显，回到餐桌旁检查它能否够到盘子，转身时能否避开椅背。</p>
+    <p class="outcome"><b data-en="Research output">研究产出</b><span data-en="A reusable home simulation and a motion replay aligned with the room.">可重复使用的家庭仿真场景，以及与实景对齐的动作回放。</span></p>
+  </div>
+</article>
+<article class="study" id="case-policy-evaluation">
+  <div class="studyTitle"><div class="kicker"><span data-en="Human-in-the-loop policy evaluation">真人在环的机器人算法评测</span></div>
+    <h3 data-en="Which plate should the robot clear as someone reaches for coffee?">人伸手拿咖啡时，机器人该先收哪只盘子？</h3>
+  </div>
+  <div class="pending" data-slot="cases/policy-evaluation.mp4">
+    <svg aria-hidden="true"><use href="#recording"/></svg>
+    <strong data-en="Footage Pending">实拍视频待录制</strong>
+    <p data-en="The recording will show three clearing policies side by side as a participant reaches for coffee.">将并排展示参与者伸手拿咖啡时，三种收盘策略的动作差异。</p>
+    <button class="openReel" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#play"/></svg><span data-en="Watch prototype demos">观看原型演示</span></button>
+  </div>
+  <div class="studyText">
+    <p data-en="After breakfast, a participant reaches for a real coffee mug just as the virtual robot reaches for the plate beside it. Connect three policies and let each participant experience all three. The robot follows a fixed order, pauses, or clears the other side first.">早餐后，参与者伸手拿咖啡，机器人也伸手去收杯子旁的餐盘。研究人员将三种策略接入平台，请同一组人分别体验机器人继续收盘、暂停等待或先收另一侧餐盘时的情形。</p>
+    <p data-en="Replay the room recording and simulation side by side to see when the participant pauses and when the robot changes its motion.">把现场录像和仿真回放并排播放，观察参与者在哪一刻停手，机器人又是何时改变动作的。</p>
+    <p class="outcome"><b data-en="Research output">研究产出</b><span data-en="A report comparing task duration, interrupted reaches and waiting times for both participants and robots.">一份策略对比报告，记录收餐用时、人的动作中断次数和双方等待时间。</span></p>
+  </div>
+</article>
+<article class="study" id="case-policy-learning">
+  <div class="studyTitle"><div class="kicker"><span data-en="Policy improvement with human feedback">真人反馈驱动的机器人策略优化</span></div>
+    <h3 data-en="Can a person show the robot a better way to clear the table?">人能给机器人示范一条更合适的收盘路径吗？</h3>
+  </div>
+  <div class="pending" data-slot="cases/policy-learning.mp4">
+    <svg aria-hidden="true"><use href="#recording"/></svg>
+    <strong data-en="Footage Pending">实拍视频待录制</strong>
+    <p data-en="The recording will compare the robot’s motion before and after a participant demonstrates a path in AR.">将记录参与者在 AR 中示范的路径，并对比策略更新前后的收盘动作。</p>
+    <button class="openReel" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#play"/></svg><span data-en="Watch prototype demos">观看原型演示</span></button>
+  </div>
+  <div class="studyText">
+    <p data-en="Find a moment in the replay when both pause. Ask the participant to mark the tabletop space they need, select the first plate to clear and drag it in AR to demonstrate a path around the notebook and mug.">从评测回放中找出双方同时停手的片段。请参与者标出自己要用的桌面区域，指出先收哪只盘子，再在 AR 中拖动虚拟餐盘，示范一条绕开笔记本和咖啡杯的路径。</p>
+    <p data-en="Use the demonstration to update the clearing order and arm trajectory in your planner. Bring the revised policy back into SymbioSim and repeat the same breakfast task.">根据示范，研究人员在自己的算法中调整收盘顺序和手臂轨迹。把更新后的策略接回 SymbioSim，复现同样的早餐场景。</p>
+    <p class="outcome"><b data-en="Research output">研究产出</b><span data-en="Compare task duration, waiting times and interrupted reaches before and after the change.">对比两轮实验的收餐用时、等待时间和动作中断次数，检验调整是否有效。</span></p>
+  </div>
+</article>
+</div></section>
+<section class="wrap section" id="publications"><h2 class="title" data-en="Publications">研究成果</h2>
+<article class="pub"><div class="kicker">SIGGRAPH Asia 2025</div><div>
+<h3 lang="en">SymBridge: A Human-in-the-Loop Cyber-Physical Interactive System for Adaptive Human-Robot Symbiosis</h3>
+<p lang="en">Haoran Chen, Yiteng Xu, Yiming Ren, Yaoqin Ye, Xinran Li, Ning Ding, Yuxuan Wu, Yaoze Liu, Peishan Cong, Ziyi Wang, Bushi Liu, Yuhan Chen, Zhiyang Dou, Xiaokun Leng, Manyi Li, Yuexin Ma, Changhe Tu</p>
+<div class="links"><a href="https://arxiv.org/abs/2502.07358" target="_blank" rel="noopener">Paper</a><a href="https://irc-vitahome.github.io/SymBridge/" target="_blank" rel="noopener">Project</a><button id="cite">BibTeX</button></div>
+</div></article>
+<article class="pub"><div class="kicker">ICCV 2025</div><div>
+<h3 lang="en">AG²aussian: Anchor-Graph Structured Gaussian Splatting for Instance-Level 3D Scene Understanding and Editing</h3>
+<p lang="en">Zhaonan Wang, Manyi Li, Changhe Tu</p>
+<div class="links"><a href="https://arxiv.org/abs/2508.01740" target="_blank" rel="noopener">Paper</a><a href="https://github.com/DyllanElliia/AGGaussian" target="_blank" rel="noopener">Code</a><button id="citeAg">BibTeX</button></div>
+</div></article></section>
+<section class="wrap section ruled" id="team"><h2 class="title" data-en="Team">团队</h2>
+<div class="institutions"><div class="logos">
+<img src="assets/university.png" loading="lazy" alt="山东大学" data-alt="Shandong University"><span>×</span><img loading="lazy" src="assets/leju.jpeg" alt="乐聚机器人" data-alt="Leju Robotics"></div>
+<p data-en="SymbioSim is a joint research project by Shandong University and Leju Robotics on how humanoid robots perform tasks in spaces shared with people.">山东大学与乐聚机器人联合研发 SymbioSim，面向具身智能研究社区，研究人形机器人在与人共享的空间中执行任务的仿真与评测方法。</p></div>
+</section>
+</main>
+<footer>
+<div class="wrap base"><a class="logo" href="#home"><img src="assets/symbol.svg" alt="">SymbioSim</a><span>Shandong University &amp; Leju Robotics</span></div></footer>
+<dialog id="reel" aria-labelledby="reelTitle">
+<div class="reelHead"><h2 id="reelTitle" data-en="Prototype demos">原型演示</h2><button id="exitReel" aria-label="关闭" data-aria="Close">×</button></div>
+<div class="reelBody"><div id="screen"><video id="demo" data-clip="15" controls playsinline muted preload="none" poster="assets/still15.jpg" src="assets/demo15.mp4"></video></div>
+<div id="playlist" role="group" aria-label="演示列表" data-aria="Demo playlist"></div></div>
+</dialog>
+<dialog id="viewer" aria-label="系统架构大图 / Architecture diagram">
+<div class="viewTop"><strong id="imageTitle" hidden></strong><div id="viewerTabs" class="switcher archswitch" role="group" aria-label="架构视图" data-aria="Architecture views"></div>
+<div class="toolset"><button id="less" aria-label="缩小" data-aria="Zoom out">−</button><button id="fit" data-en="Fit">适应窗口</button><output id="zoomLevel" aria-label="缩放比例" data-aria="Zoom level">100%</output><button id="more" aria-label="放大" data-aria="Zoom in">+</button><button id="exitViewer" aria-label="关闭" data-aria="Close">×</button></div></div>
+<div id="canvas" tabindex="0"><img id="largeFig" alt="" draggable="false"></div></dialog>
+<dialog id="notice" aria-labelledby="modalTitle">
+  <button id="close" aria-label="关闭" data-aria="Close">×</button>
+  <h2 id="modalTitle"></h2>
+  <div id="body"></div>
+  <button class="btn primary" id="copy" aria-live="polite" hidden>复制 BibTeX</button>
+</dialog>
+<template id="playerControls">
+  <div class="controls">
+    <button class="playToggle" aria-label="播放"><svg aria-hidden="true"><use href="#play"/></svg></button>
+    <input type="range" aria-label="播放进度" data-aria="Seek" min="0" max="1" value="0" step="0.05">
+    <span class="time">0:00</span>
+    <button class="speed" aria-label="播放速度" data-aria="Playback speed">1×</button>
+    <button class="cinema" aria-haspopup="dialog" aria-label="在放映厅打开" data-aria="Open in Cinema"><svg aria-hidden="true"><use href="#cinema"/></svg></button>
+  </div>
+</template>
+</body></html>
