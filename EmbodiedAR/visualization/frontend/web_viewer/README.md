@@ -1,14 +1,22 @@
-# EmbodiedAR Web UI
+# SymbioSim Web UI
 
 English | [简体中文](README_ZH.md)
 
 [EmbodiedAR home](../../../README.md)
 
-The EmbodiedAR interface uses local shadcn/ui (New York) source, Lucide React icons and Motion animations. It defaults to the light theme and saves the theme preference in the browser. The Python service and the project's 3D model interfaces retain their existing entry points.
+SymbioSim uses React 19, `@radix-ui/themes` 3.3.0 (MIT), Lucide React icons and Motion. The Glacier Slate Blue palette covers the workbench, emblem and handshake point cloud. The light theme is the default. The browser remembers theme changes. The Python service and the project's 3D model interfaces retain their existing entry points.
 
 The control page handles device connections, S53 JSON motion loading and playback, and scene selection. Loading preprocesses the motion and previews the first frame. Click Play to start playback and send the motion to VR if connected. Motion playback has its own pause, resume, seek and speed controls, separate from recording replay.
 
 The web service no longer provides PHC robot interaction or its legacy APIs. Pico motion capture, recording replay and S53 JSON playback remain available. New recordings use the prefix `Recording-` followed by a timestamp.
+
+## Spatio-temporal evaluation workbench
+
+The top bar shows the loaded scene and track. **PC Web ⇄ PICO** reports the TCP robot stream and UDP body tracking separately and opens device controls. Switch cameras or themes here. Press **H** to hide the interface and press it again or click the corner button to restore it.
+
+The bottom timeline follows recording replay while active, then returns to the loaded S53 motion when you exit replay. Drag to seek, press **Space** to play or pause, and use **←** or **→** to step by 1/30 second. The speed button cycles through 0.5×, 1× and 2×. Click the FPS readout for the frame-rate history, uptime and logs.
+
+Press **M** or click **标记** to mark the current time. Click a diamond to jump back. Open **标记列表** to edit tags and notes, jump, delete or download **导出 JSON**. Marks are stored by track type and filename in this browser's local storage. The export includes the scene, track, time in seconds, frame, tag and note. Shortcuts pause while editing fields or using dialogs. **Esc** dismisses a popover before the drawer.
 
 ## Build
 
@@ -20,7 +28,7 @@ npm ci
 npm run build
 ```
 
-The Python HTTP service serves the build output in `ui-assets/` directly. Distribute these files and their accompanying license files with the source. Normal use requires no Node.js, npm or separate development server. Prepare the [licensed model assets](../../../docs/assets.md) (Chinese) for the full backend. From the frontend directory, return to the project root and start the viewer.
+Vite bundles `@radix-ui/themes/styles.css` and the workbench styles in `ui-assets/ui.css`. The Python HTTP service serves `ui-assets/` directly, with no runtime CDN requests. Distribute these files and their accompanying license files with the source. Normal use requires no Node.js, npm or separate development server. Prepare the [licensed model assets](../../../docs/assets.md) (Chinese) for the full backend. From the frontend directory, return to the project root and start the viewer.
 
 ```sh
 cd ../../..
@@ -37,9 +45,10 @@ The viewer's third-party libraries live in `vendor/`. Three.js 0.180.0 add-ons a
 
 ## Component responsibilities
 
-- `ui/app.tsx` implements the React UI with shadcn/ui. TabsContent stays mounted so switching tabs preserves recording files, progress and the existing controller's DOM references.
-- `ui/components/ui/` contains components from the official shadcn/ui New York source with the MIT license retained. Local changes adapt import paths and standardize animations with Motion. Themes use CSS variables.
-- `control-panel.js` handles expansion at the screen edge, automatic collapse, keyboard input and touch. Motion animates only the transform.
+- `ui/app.tsx` synchronizes the Radix `Theme` appearance with the theme toggle. The root has `hasBackground={false}` and lets pointer events pass through to the WebGL canvas outside the controls. Both `Tabs.Content` panels use `forceMount` to preserve recording files, progress and controller references.
+- `ui/styles.css` defines the light and dark accent scales, including portaled popovers and dialogs. The motion, scene, recording and bookmark category pickers are native `select` elements styled with Radix tokens. The controller populates the first three at runtime.
+- `control-panel.js` handles edge hover, keyboard input and touch. Choose **控制** or **录制与回放** on the bottom bar to pin the selected tab. Click the same button, the close button or the scene, or press `Esc` to dismiss the panel.
+- `ui/components/viewer-overlay.tsx` renders the workbench. `ui/track.ts` reads the existing controls and delegates actions to them. `ui/components/evaluation.tsx` manages local bookmarks and JSON export. `ui/presentation.ts` observes controller output and measures page FPS with `requestAnimationFrame`. The monitor keeps up to 60 seconds of samples and 80 log entries in memory.
 - `main.js` handles 3D and HTTP control logic, including high-frequency human and robot data outside React. It also maintains status text, button disabled states and native select options. These nodes stay mounted.
 - Switch and Slider use hidden native inputs to preserve the existing change/input interfaces. The `embodiedar:controls` event synchronizes slider values, durations and availability for S53 playback and recording replay.
 - The 3D module loads independently from local `vendor/` libraries after the UI mounts. Tabs, the panel and themes remain usable if 3D assets fail to load. The UI reports loading errors and avoids reporting success for unavailable actions.
@@ -47,16 +56,9 @@ The viewer's third-party libraries live in `vendor/`. Three.js 0.180.0 add-ons a
 
 ## Opening handshake
 
-The opening runs on the first visit in each tab session. Completing or skipping it sets a flag in `sessionStorage` so refreshing the tab does not replay it. If storage is unavailable, you can still complete or skip the handshake. With reduced motion enabled, the page opens directly in the workspace.
+On the first visit in a tab, the opening pulls back from a handshake to show the person and the S53. Choose **跳过** at the top right or press `Esc` to skip. The animation ends automatically after four seconds. Reduced motion opens the workspace immediately. When available, session storage remembers the choice under `embodiedar-opening-seen`.
 
-- `ui/assets/opening-characters.svg` contains independently editable, layered SVG characters. Theme variables control their colors.
-- `ui/components/opening-experience.tsx` combines Motion spring tracking with a fixed-length, two-joint arm solver. Hold the pointer near the robot's palm for 200 ms to shake hands. On touchscreens, start dragging from the person's palm. Canceling the touch will not trigger a handshake.
-- The palms close, respond gently and release. The arms retract as the characters move apart and fade out. The 3D module loads in parallel, so the opening proceeds without waiting for external models or devices.
-- `ui/components/opening-background.tsx` draws a low-contrast perspective grid, radial glows on both sides and four groups of short lines connecting 14 particles. Motion adds subtle drift and pointer parallax. Touchscreens hide two groups. The opening uses no additional 3D renderer or live scene as a background.
-- The title fades in one character at a time. The prompt pulses gently, then changes on contact as a halo appears. The background fades on exit and its animations stop when the opening closes.
-- The opening manages focus as a modal. The **握手进入** (Enter with a handshake) action supports keyboard input. Use **跳过** (Skip) in the lower right or press `Esc` to exit at any time. Timers, subscriptions and animations are cleaned up on exit.
-
-To replay the opening, type the viewer address directly into a new tab. A normal refresh in the same tab preserves session state.
+`ui/components/opening-cloud.ts` projects 51,000 points from `ui/assets/opening-pose.bin` onto a separate canvas. Vite embeds the pose in the lazy-loaded opening chunk. The viewer loads in parallel and remains usable if the opening fails. To preview the shell and opening after a build, run `npx vite preview`. Use the Python service for live data, scene files and recording.
 
 ## Verification
 
@@ -65,10 +67,11 @@ Run these commands from the frontend directory.
 ```sh
 npm run build
 npm run typecheck
+node --test tests/human-mesh.test.js
 npx playwright install chromium
 npm run test:browser
 ```
 
-Browser tests use mock APIs to check navigation, light and dark themes, control compatibility and panel behavior. Opening tests cover pointer-driven joint movement, handshake exit, touch dragging and cancellation, keyboard skip, session memory and reduced motion. They do not start the radar or control a physical robot.
+Browser tests use mock APIs to check navigation, light and dark themes, control compatibility, panel behavior, track switching, frame stepping, pure view and bookmark export. Opening tests cover the point cloud, automatic exit, touch and keyboard skip, load failure, session memory and reduced motion. These tests run without physical devices.
 
 Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing Chromium installation. Browser tests require permission to listen for HTTP connections locally. See [third-party notices](../../../THIRD_PARTY_NOTICES.md) (Chinese) for sources and pending license checks.

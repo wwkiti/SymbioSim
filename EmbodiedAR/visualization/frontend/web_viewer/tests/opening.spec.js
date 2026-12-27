@@ -1,133 +1,149 @@
 import { test, expect } from '@playwright/test';
+import { readdirSync } from 'node:fs';
 
-const overlay = page => page.getByRole('dialog', { name: 'EmbodiedAR', exact: true });
-async function localPoint(page, x, y) {
-  return page.locator('.opening-art > svg').evaluate((svg, point) => {
-    const screen = new DOMPoint(point.x, point.y).matrixTransform(svg.getScreenCTM());
-    return { x: screen.x, y: screen.y };
-  }, { x, y });
-}
+const overlay = page => page.getByRole('dialog', { name: 'SymbioSim', exact: true });
+const cloud = readdirSync('ui-assets').find(name => /^opening-cloud-.*\.js$/.test(name));
+const cloudPath = '/ui-assets/' + cloud;
+
 test.beforeEach(async ({ page }) => {
+  // The opening must also work if the WebGL module is unavailable.
   await page.route('**/main.js', route => route.abort());
 });
 
-test('mouse moves the articulated arm, dwells to shake, then exits and stays dismissed on reload', async ({ page }, testInfo) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  const rendererRequest = page.waitForRequest('**/main.js');
+async function open(page) {
   await page.goto('/');
-  await rendererRequest; // Loading begins without waiting for the handshake.
   await expect(overlay(page)).toBeVisible();
-  const upper = page.locator('#intro-human-upper-arm');
-  const initial = await upper.getAttribute('transform');
-  const away = await localPoint(page, 550, 355);
-  await page.mouse.move(away.x, away.y);
-  await expect.poll(() => upper.getAttribute('transform')).not.toBe(initial);
-  await expect.poll(() => page.locator('.opening-atmosphere').evaluate(el => getComputedStyle(el).transform)).not.toBe('none');
-  await expect(page.locator('.opening-experience canvas')).toHaveCount(0);
-  await page.mouse.move(0, 0);
-  await page.waitForTimeout(350);
-  await expect(overlay(page)).toHaveAttribute('data-phase', 'waiting');
-  const contact = await localPoint(page, 482, 297);
-  await page.mouse.move(contact.x, contact.y);
-  await expect(overlay(page)).toHaveAttribute('data-phase', 'greeting');
-  await expect(page.getByText('握手成功，欢迎来到EmbodiedAR')).toBeVisible();
-  await expect.poll(() => page.locator('#intro-grip').evaluate(el => Number(getComputedStyle(el).opacity))).toBe(1);
-  await page.screenshot({ path: testInfo.outputPath('opening-handshake.png') });
-  await expect(overlay(page)).toHaveAttribute('data-phase', 'leaving');
-  await expect.poll(() => page.locator('#intro-robot').evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
+  await expect(page.locator('html')).toHaveAttribute('data-opening', '');
+}
+
+async function entered(page) {
   await expect(overlay(page)).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('embodiedar-opening-seen'))).toBe('1');
-  await page.mouse.move(2, 400);
-  await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('html')).not.toHaveAttribute('data-opening', '');
+  await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none');
+  await expect(page.locator('#scene')).toBeVisible();
+  await expect(page.locator('#scene')).toHaveCSS('pointer-events', 'auto');
+  await expect(page.locator('.workspace-deck')).toHaveCSS('opacity', '1');
+}
+
+test('automatically reveals the workspace and only requests the cloud once per session', async ({ page }) => {
+  const errors = [], clouds = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if (request.url().endsWith(cloudPath)) clouds.push(request.url());
+  });
+  const rendererRequest = page.waitForRequest('**/main.js');
+  await open(page);
+  await rendererRequest;
+  await expect(page.locator('.workspace-deck')).toHaveCSS('opacity', '0');
+  await expect(page.locator('#scene')).toHaveCSS('transform', 'none');
+  // Capture the two reconstructed figures after the camera has pulled back.
+  await page.waitForTimeout(1750);
+  const canvas = overlay(page).locator('canvas');
+  const samples = await canvas.evaluate(el => {
+    const ctx = el.getContext('2d');
+    const { width, height } = el;
+    const rgba = ctx.getImageData(0, height * .3, width, height * .4).data;
+    const darkPixels = [0, 0];
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i] < 155 && rgba[i + 3] > 200) darkPixels[i / 4 % width < width / 2 ? 0 : 1]++;
+    }
+    return darkPixels;
+  });
+  expect(Math.min(...samples)).toBeGreaterThan(100);
+  await entered(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('embodiedar-opening-seen'))).toBe('1');
   await page.reload();
-  await expect(page.locator('#sidebar-toggle')).toBeAttached();
-  await expect(overlay(page)).toHaveCount(0);
+  await entered(page);
+  expect(clouds).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
-test('brief contact does not trigger, keyboard can complete, and Escape can interrupt a handshake', async ({ page }) => {
+test('side view keeps the blue human left and the robot right at the same head height', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const point = await localPoint(page, 482, 297);
-  await page.mouse.move(point.x, point.y);
-  await page.mouse.move(900, 600);
-  await page.waitForTimeout(400);
-  await expect(overlay(page)).toHaveAttribute('data-phase', 'waiting');
-  await page.getByRole('button', { name: '握手进入' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(overlay(page)).toHaveAttribute('data-phase', 'greeting');
+  const views = await page.evaluate(async url => {
+    // Sample the settled pose directly so the iris cannot advance during a slow test.
+    const { createOpeningCloud } = await import(url);
+    const canvas = document.body.appendChild(document.createElement('canvas'));
+    const draw = await createOpeningCloud(canvas, new AbortController().signal);
+    return [[1080, 640], [390, 844]].map(([w, h]) => {
+      canvas.style.cssText = `position:fixed;width:${w}px;height:${h}px`;
+      draw(2.05);
+      const { width, height } = canvas;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height / 2).data;
+      const top = [height, height], blue = [0, 0];
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 160) continue; // Exclude the sky and the glow.
+        const side = i / 4 % width < width / 2 ? 0 : 1;
+        top[side] = Math.min(top[side], Math.floor(i / 4 / width));
+        if (pixels[i + 2] - pixels[i] > 110) blue[side]++;
+      }
+      return { top: top.map(y => y / height), blue };
+    });
+  }, cloudPath);
+  for (const { top, blue } of views) {
+    expect(Math.min(...top)).toBeGreaterThan(.04);
+    expect(Math.max(...top)).toBeLessThan(.4);
+    expect(Math.abs(top[0] - top[1])).toBeLessThan(.025);
+    expect(blue[0]).toBeGreaterThan(100);
+    expect(blue[1]).toBeLessThan(blue[0] * .05);
+  }
+});
+
+test('Escape cancels the animation and releases modal focus', async ({ page }) => {
+  await open(page);
+  await expect(overlay(page).getByRole('button', { name: '跳过' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(overlay(page)).toHaveCount(0);
-  await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none');
+  await entered(page);
   await page.mouse.move(2, 400);
   await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('skip is immediately available even without storage or the 3D renderer', async ({ page }) => {
+test('skip works without storage, even if the cloud has not arrived', async ({ page }) => {
   await page.addInitScript(() => {
     Storage.prototype.getItem = () => { throw new Error('Storage disabled'); };
     Storage.prototype.setItem = () => { throw new Error('Storage disabled'); };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: /跳过/ }).click();
-  await expect(overlay(page)).toHaveCount(0);
-  await page.mouse.move(2, 400);
-  await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('button', { name: '跳过' }).click();
+  await entered(page);
 });
 
-test('touch drags the hand into contact after resizing; cancel leaves it waiting', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const page = await context.newPage();
-  await page.route('**/main.js', route => route.abort());
-  await page.goto('http://127.0.0.1:8097/');
-  await expect(page.getByText('拖动人的手，与机器人握手')).toBeVisible();
-  await page.setViewportSize({ width: 430, height: 800 });
-  const cdp = await context.newCDPSession(page);
-  const start = await localPoint(page, 506, 310);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-  await page.waitForTimeout(300);
-  await expect(overlay(page)).toHaveAttribute('data-phase', 'waiting');
-  // Cancellation can move the arm slightly. Read the actual hand location.
-  const hand = await page.locator('#intro-human-hand').boundingBox();
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: hand.x + hand.width / 2, y: hand.y + hand.height / 2 }] });
-  const contact = await localPoint(page, 482, 297);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [contact] });
-  await expect(overlay(page)).toHaveAttribute('data-phase', 'greeting');
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(overlay(page)).toHaveCount(0);
-  await page.locator('#sidebar-toggle').tap();
-  await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
-  await context.close();
-});
-
-test('reduced motion enters the workspace directly', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('failure loading the cloud falls through to the workspace', async ({ page }) => {
+  await page.route('**' + cloudPath, route => route.abort());
   await page.goto('/');
-  await expect(page.locator('#sidebar-toggle')).toBeAttached();
-  await expect(overlay(page)).toHaveCount(0);
-  await page.mouse.move(2, 400);
-  await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('embodiedar-opening-seen'))).toBe('1');
+  await entered(page);
 });
 
-test('opening artwork fits light, dark and mobile viewports', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await expect(overlay(page)).toBeVisible();
-  await expect(page.locator('.opening-letter').last()).toHaveCSS('opacity', '1');
-  await page.screenshot({ path: testInfo.outputPath('opening-light.png') });
-  await page.evaluate(() => document.documentElement.classList.add('dark'));
-  await page.screenshot({ path: testInfo.outputPath('opening-dark.png') });
-  await page.setViewportSize({ width: 390, height: 844 });
-  const title = await page.locator('.opening-title h2').boundingBox();
-  expect(title.x).toBeGreaterThanOrEqual(0);
-  expect(title.x + title.width).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: testInfo.outputPath('opening-mobile.png') });
-  for (const id of ['intro-human', 'intro-robot']) {
-    const box = await page.locator(`#${id}`).boundingBox();
-    expect(box.x).toBeGreaterThan(0);
-    expect(box.x + box.width).toBeLessThan(390);
-  }
-  // Changing the OS preference while effects run must also stop the opening.
+test('reduced motion enters directly and switching it on during playback closes the opening', async ({ page }) => {
+  await open(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(overlay(page)).toHaveCount(0);
+  await entered(page);
+  await page.evaluate(() => sessionStorage.clear());
+  const clouds = [];
+  page.on('request', request => { if (request.url().endsWith(cloudPath)) clouds.push(request.url()); });
+  await page.reload();
+  await entered(page);
+  expect(clouds).toEqual([]);
+});
+
+test.describe('mobile opening', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('dark theme, touch skip and resizing preserve the active workspace', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('embodiedar-theme', 'dark'));
+    await open(page);
+    await page.setViewportSize({ width: 430, height: 800 });
+    const canvas = overlay(page).locator('canvas');
+    await expect(canvas).toHaveCSS('width', '430px');
+    await expect(canvas).toHaveCSS('height', '800px');
+    await expect.poll(() => canvas.evaluate(el => el.getContext('2d').getImageData(1, 1, 1, 1).data[0])).toBeLessThan(70);
+    await page.getByRole('button', { name: '跳过' }).tap();
+    await entered(page);
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.locator('#sidebar-toggle').tap();
+    await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#panel-close').tap();
+    await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'false');
+  });
 });

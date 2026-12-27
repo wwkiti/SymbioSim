@@ -1,26 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { animate, MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { Activity, Bot, Camera, ChevronRight, Circle, CircleStop, FileVideo, FolderOpen, Layers3, LogOut, Moon, Pause, Play, Radio, RefreshCw, Settings2, SkipBack, Sun, Trash2, UserRound, Video } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { animate, MotionConfig, useReducedMotion } from 'motion/react';
+import { Activity, ArrowLeftToLine, Bot, Camera, ChevronRight, Circle, CircleStop, FileVideo, FolderOpen, Layers3, LogOut, Moon, Pause, Play, Radio, RefreshCw, Settings2, SkipBack, Sun, Trash2, UserRound, Video, X } from 'lucide-react';
+import { ViewerOverlay } from '@/components/viewer-overlay';
+import { useLastUpdate } from '@/presentation';
 import { OpeningExperience } from '@/components/opening-experience';
-import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { Separator } from '@/components/ui/separator';
-import { Slider } from '@/components/ui/slider';
-import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AlertDialog, Badge, Box, Button, Card, Flex, Heading, IconButton, Kbd, Slider, Switch, Tabs, Text, Theme } from '@radix-ui/themes';
 
-const MotionButton = motion.create(Button);
-function Action({ children, ...props }: React.ComponentProps<typeof MotionButton>) {
-  const reduced = useReducedMotion();
-  return <MotionButton type="button" whileTap={reduced ? undefined : { scale: 0.98 }} transition={{ duration: 0.12 }} {...props}>{children}</MotionButton>;
-}
+// main.js toggles the native disabled property after mount. Omit the static
+// Radix styling flag on those buttons so :disabled follows the controller.
+const disabledUntilReady = { disabled: true, 'data-disabled': undefined };
 
-function ThemeToggle() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+function ThemeToggle({ dark, setDark }: { dark: boolean; setDark: (value: boolean) => void }) {
   const toggle = () => {
     const next = !dark;
     document.documentElement.classList.toggle('dark', next);
@@ -28,13 +18,24 @@ function ThemeToggle() {
     setDark(next);
     window.dispatchEvent(new CustomEvent('embodiedar:theme', { detail: next ? 'dark' : 'light' }));
   };
-  return <Action id="theme-toggle" variant="ghost" size="icon-sm" onClick={toggle} aria-label={dark ? '切换浅色主题' : '切换深色主题'} title={dark ? '切换浅色主题' : '切换深色主题'}>
+  return <IconButton id="theme-toggle" variant="ghost" color="gray" size="1" onClick={toggle} aria-label={dark ? '切换浅色主题' : '切换深色主题'} title={dark ? '切换浅色主题' : '切换深色主题'}>
     {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-  </Action>;
+  </IconButton>;
 }
 
-function Section({ icon: Icon, title, children }: { icon: React.ElementType; title: string; children: React.ReactNode }) {
-  return <Card className="control-card"><CardHeader><CardTitle><Icon aria-hidden="true" />{title}</CardTitle></CardHeader><CardContent>{children}</CardContent></Card>;
+function LastUpdate() {
+  const time = useLastUpdate();
+  return <span className="last-update">{time ? `最近更新 ${time}` : '等待状态更新'}</span>;
+}
+
+function Section({ icon: Icon, title, action, children }: { icon: React.ElementType; title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return <Card className="control-card" size="1">
+    <Flex align="center" justify="between" mb="2">
+      <Heading as="h2" size="2"><Icon aria-hidden="true" />{title}</Heading>
+      {action}
+    </Flex>
+    <Box>{children}</Box>
+  </Card>;
 }
 
 // These small adapters preserve the existing renderer/controller's input
@@ -43,9 +44,9 @@ function DisplaySwitch({ id, children }: { id: string; children: React.ReactNode
   const [checked, setChecked] = useState(true);
   const input = useRef<HTMLInputElement>(null);
   return <div className="switch-row">
-    <Label htmlFor={`${id}-switch`}>{children}</Label>
+    <Text as="label" size="1" htmlFor={`${id}-switch`}>{children}</Text>
     <input ref={input} id={id} type="checkbox" defaultChecked hidden />
-    <Switch id={`${id}-switch`} checked={checked} onCheckedChange={value => {
+    <Switch size="1" id={`${id}-switch`} checked={checked} onCheckedChange={value => {
       setChecked(value);
       if (input.current) { input.current.checked = value; input.current.dispatchEvent(new Event('change', { bubbles: true })); }
     }} />
@@ -54,6 +55,10 @@ function DisplaySwitch({ id, children }: { id: string; children: React.ReactNode
 
 function PlaybackSlider({ id = "playback-progress", label = "回放位置" }: { id?: string; label?: string }) {
   const input = useRef<HTMLInputElement>(null);
+  // Themes forwards aria-label to the root, but the thumb owns role="slider".
+  const labelThumb = useCallback((root: HTMLSpanElement | null) => {
+    root?.querySelector('[role="slider"]')?.setAttribute('aria-label', label);
+  }, [label]);
   const lastCommittedValue = useRef<number | null>(null);
   const [state, setState] = useState({ value: 0, max: 0, disabled: true });
   useEffect(() => {
@@ -84,8 +89,9 @@ function PlaybackSlider({ id = "playback-progress", label = "回放位置" }: { 
     input.current.dispatchEvent(new Event(commit ? 'change' : 'input', { bubbles: true }));
   };
   return <>
-    <input id={id} ref={input} type="range" min="0" max="0" step="0.01" defaultValue="0" disabled hidden />
-    <Slider aria-label={label} value={[Math.min(state.value, state.max)]} min={0} max={state.max || 1} step={0.01}
+    {/* The controller needs unrounded 1/30 s positions. The drawer still steps by 0.01 s. */}
+    <input id={id} ref={input} type="range" min="0" max="0" step="any" defaultValue="0" disabled hidden />
+    <Slider ref={labelThumb} size="1" value={[Math.min(state.value, state.max)]} min={0} max={state.max || 1} step={0.01}
       disabled={state.disabled || !state.max} onPointerDownCapture={() => {
         if (!state.disabled) input.current?.dispatchEvent(new Event('embodiedar:seek-start'));
       }} onValueChange={values => write(values, false)} onValueCommit={values => write(values, true)} />
@@ -96,32 +102,32 @@ function Controls() {
   return <>
     <Section icon={Radio} title="设备连接">
       <div className="button-grid">
-        <Action id="connect-devices" disabled><Radio />连接设备</Action>
-        <Action id="stop" variant="outline" className="text-destructive" disabled><CircleStop />停止</Action>
+        <Button id="connect-devices" {...disabledUntilReady}><Radio />连接设备</Button>
+        <Button id="stop" variant="surface" color="red" {...disabledUntilReady}><CircleStop />停止</Button>
       </div>
       <details className="device-details"><summary><Activity aria-hidden="true" />设备运行详情<ChevronRight aria-hidden="true" /></summary><pre id="device-status" className="compact-status">等待设备连接</pre></details>
     </Section>
     <Section icon={Bot} title="机器人动作">
-      <NativeSelect id="s53-motion-select" aria-label="选择 S53 JSON 动作文件" disabled><NativeSelectOption value="">正在读取动作列表…</NativeSelectOption></NativeSelect>
-      <Action id="s53-motion-load" variant="secondary" className="w-full motion-load" disabled><FolderOpen /><span id="s53-motion-load-label">加载</span></Action>
+      <div className="motion-file-row">
+        <select id="s53-motion-select" aria-label="选择 S53 JSON 动作文件" disabled><option value="">正在读取动作列表…</option></select>
+        <Button id="s53-motion-load" variant="soft" {...disabledUntilReady}><FolderOpen /><span id="s53-motion-load-label">加载</span></Button>
+      </div>
       <div className="playback-buttons motion-buttons">
-        <Action id="s53-motion-rewind" variant="ghost" size="icon" className="motion-side-control" aria-label="回到动作开头" title="回到动作开头" disabled><SkipBack aria-hidden="true" /></Action>
-        <Action id="s53-motion-toggle" size="icon" className="motion-toggle" aria-label="播放动作" title="播放动作" disabled>
+        <IconButton id="s53-motion-rewind" variant="surface" className="motion-side-control" aria-label="回到动作开头" title="回到动作开头" {...disabledUntilReady}><SkipBack aria-hidden="true" /></IconButton>
+        <IconButton id="s53-motion-toggle" className="motion-toggle" aria-label="播放动作" title="播放动作" {...disabledUntilReady}>
           <span data-motion-icon="play"><Play aria-hidden="true" /></span>
           <span data-motion-icon="pause" hidden><Pause aria-hidden="true" /></span>
-        </Action>
-        <Action id="s53-motion-stop" variant="ghost" size="icon" className="motion-side-control" aria-label="停止动作" title="停止动作" disabled><CircleStop aria-hidden="true" /></Action>
+        </IconButton>
+        <IconButton id="s53-motion-stop" variant="surface" className="motion-side-control" aria-label="停止动作" title="停止动作" {...disabledUntilReady}><CircleStop aria-hidden="true" /></IconButton>
       </div>
       <div className="playback-timeline"><PlaybackSlider id="s53-motion-progress" label="动作位置" /><div id="s53-motion-time" className="playback-time">0:00.0 / 0:00.0</div></div>
-      <div className="speed-controls motion-speed-controls"><div className="speed-options" role="group" aria-label="动作倍速">{[0.5, 1, 2].map(speed => <Action key={speed} data-motion-speed={speed} variant="ghost" size="sm" disabled>{speed}×</Action>)}</div></div>
+      <div className="speed-controls motion-speed-controls"><span>动作速度</span><div className="speed-options" role="group" aria-label="动作倍速">{[0.5, 1, 2].map(speed => <Button key={speed} data-motion-speed={speed} variant="surface" size="1" {...disabledUntilReady}>{speed}×</Button>)}</div></div>
       <pre id="s53-motion-status" className="compact-status">尚未加载机器人动作</pre>
       <div id="s53-motion-message" className="control-message" role="status" aria-live="polite" />
     </Section>
-    <Section icon={Layers3} title="场景与显示">
-      <div className="recording-file-row"><NativeSelect id="scene-select" aria-label="选择场景文件" disabled><NativeSelectOption value="">正在读取场景列表…</NativeSelectOption></NativeSelect><Action id="scenes-refresh" variant="outline" size="icon" aria-label="刷新场景列表" title="刷新场景列表"><RefreshCw /></Action></div>
+    <Section icon={Layers3} title="场景与显示" action={<DisplaySwitch id="show-registered-scene">显示三维场景</DisplaySwitch>}>
+      <div className="recording-file-row"><select id="scene-select" aria-label="选择场景文件" disabled><option value="">正在读取场景列表…</option></select><IconButton id="scenes-refresh" variant="surface" aria-label="刷新场景列表" title="刷新场景列表"><RefreshCw /></IconButton></div>
       <div id="scene-message" className="control-message" role="status" aria-live="polite" />
-      <Separator className="my-3" />
-      <DisplaySwitch id="show-registered-scene">显示三维场景</DisplaySwitch>
     </Section>
   </>;
 }
@@ -130,34 +136,34 @@ function Recording() {
   return <>
     <Section icon={Video} title="动作录制">
       <div className="button-grid">
-        <Action id="recording-start" disabled><Circle />开始录制</Action>
-        <Action id="recording-stop" variant="outline" disabled><CircleStop />结束录制</Action>
+        <Button id="recording-start" {...disabledUntilReady}><Circle />开始录制</Button>
+        <Button id="recording-stop" variant="surface" {...disabledUntilReady}><CircleStop />结束录制</Button>
       </div>
       <pre id="recording-status" className="compact-status" role="status">正在检查录制状态…</pre>
     </Section>
     <Section icon={FileVideo} title="录制文件">
       <div className="recording-file-row">
-        <NativeSelect id="recording-select" aria-label="录制文件" disabled><NativeSelectOption value="">正在读取文件…</NativeSelectOption></NativeSelect>
-        <Action id="recordings-refresh" variant="outline" size="icon" aria-label="刷新录制列表" title="刷新录制列表" disabled><RefreshCw /></Action>
+        <select id="recording-select" aria-label="录制文件" disabled><option value="">正在读取文件…</option></select>
+        <IconButton id="recordings-refresh" variant="surface" aria-label="刷新录制列表" title="刷新录制列表" {...disabledUntilReady}><RefreshCw /></IconButton>
       </div>
       <div className="button-grid">
-        <Action id="playback-load" variant="secondary" disabled><FolderOpen />打开回放</Action>
-        <Action id="recording-delete" variant="ghost" className="text-destructive" disabled><Trash2 />删除记录</Action>
+        <Button id="playback-load" variant="soft" {...disabledUntilReady}><FolderOpen />打开回放</Button>
+        <Button id="recording-delete" variant="surface" color="red" {...disabledUntilReady}><Trash2 />删除记录</Button>
       </div>
     </Section>
     <Section icon={Play} title="回放控制">
       <div className="playback-buttons motion-buttons">
-        <Action id="playback-rewind" variant="ghost" size="icon" className="motion-side-control" aria-label="回到回放开头" title="回到回放开头" disabled><SkipBack aria-hidden="true" /></Action>
-        <Action id="playback-toggle" size="icon" className="motion-toggle" aria-label="播放回放" title="播放回放" disabled>
+        <IconButton id="playback-rewind" variant="surface" className="motion-side-control" aria-label="回到回放开头" title="回到回放开头" {...disabledUntilReady}><SkipBack aria-hidden="true" /></IconButton>
+        <IconButton id="playback-toggle" className="motion-toggle" aria-label="播放回放" title="播放回放" {...disabledUntilReady}>
           <span data-playback-icon="play"><Play aria-hidden="true" /></span>
           <span data-playback-icon="pause" hidden><Pause aria-hidden="true" /></span>
-        </Action>
-        <Action id="playback-stop" variant="ghost" size="icon" className="motion-side-control" aria-label="停止回放" title="停止回放" disabled><CircleStop aria-hidden="true" /></Action>
+        </IconButton>
+        <IconButton id="playback-stop" variant="surface" className="motion-side-control" aria-label="停止回放" title="停止回放" {...disabledUntilReady}><CircleStop aria-hidden="true" /></IconButton>
       </div>
       <div className="playback-timeline"><PlaybackSlider /><div id="playback-time" className="playback-time">0:00.0 / 0:00.0</div></div>
-      <div className="speed-controls"><span>播放速度</span><div className="speed-options">{[0.5, 1, 2].map(speed => <Action key={speed} data-playback-speed={speed} variant="ghost" size="sm" disabled>{speed}×</Action>)}</div></div>
+      <div className="speed-controls"><span>播放速度</span><div className="speed-options">{[0.5, 1, 2].map(speed => <Button key={speed} data-playback-speed={speed} variant="surface" size="1" {...disabledUntilReady}>{speed}×</Button>)}</div></div>
       <pre id="playback-status" className="compact-status">正在检查回放状态…</pre>
-      <Action id="playback-exit" variant="outline" className="w-full" disabled><LogOut />退出回放</Action>
+      <Button id="playback-exit" variant="surface" {...disabledUntilReady}><LogOut />退出回放</Button>
     </Section>
     <div id="recording-playback-message" className="control-message" role="status" />
   </>;
@@ -165,21 +171,21 @@ function Recording() {
 
 function WorkspaceTabs() {
   const reduced = useReducedMotion();
-  return <Tabs defaultValue="controls" className="workspace-tabs" onValueChange={value => {
+  return <Tabs.Root defaultValue="controls" className="workspace-tabs" onValueChange={value => {
     const content = document.querySelector('.tab-content');
     if (content) content.scrollTop = 0;
     const section = document.getElementById(`tab-${value}`);
     if (section && !reduced) animate(section, { opacity: [0.6, 1], y: [4, 0] }, { duration: 0.16 });
   }}>
-    <TabsList className="workspace-tab-list" aria-label="控制面板页签">
-      <TabsTrigger id="controls-tab" aria-controls="tab-controls" value="controls"><Settings2 />控制</TabsTrigger>
-      <TabsTrigger id="recording-tab" aria-controls="tab-recording" value="recording"><Video />录制与回放</TabsTrigger>
-    </TabsList>
+    <Tabs.List className="workspace-tab-list" aria-label="控制面板页签">
+      <Tabs.Trigger id="controls-tab" aria-controls="tab-controls" value="controls"><Settings2 />控制</Tabs.Trigger>
+      <Tabs.Trigger id="recording-tab" aria-controls="tab-recording" value="recording"><Video />录制与回放</Tabs.Trigger>
+    </Tabs.List>
     <div className="tab-content">
-      <TabsContent id="tab-controls" aria-labelledby="controls-tab" value="controls" forceMount><Controls /></TabsContent>
-      <TabsContent id="tab-recording" aria-labelledby="recording-tab" value="recording" forceMount><Recording /></TabsContent>
+      <Tabs.Content id="tab-controls" aria-labelledby="controls-tab" value="controls" forceMount><Controls /></Tabs.Content>
+      <Tabs.Content id="tab-recording" aria-labelledby="recording-tab" value="recording" forceMount><Recording /></Tabs.Content>
     </div>
-  </Tabs>;
+  </Tabs.Root>;
 }
 
 function DeleteConfirmation() {
@@ -201,33 +207,45 @@ function DeleteConfirmation() {
     window.addEventListener('embodiedar:confirm-delete', request);
     return () => { window.removeEventListener('embodiedar:confirm-delete', request); resolve.current?.(false); };
   }, []);
-  return <AlertDialog open={filename !== null} onOpenChange={open => { if (!open) finish(false); }}>
-    <AlertDialogContent>
-      <AlertDialogTitle className="text-base font-semibold">删除这条录制？</AlertDialogTitle>
-      <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground break-all">{filename} 将被永久删除，此操作无法撤销。</AlertDialogDescription>
-      <div className="flex justify-end gap-2"><AlertDialogCancel onClick={() => finish(false)}>取消</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => finish(true)}><Trash2 />确认删除</AlertDialogAction></div>
-    </AlertDialogContent>
-  </AlertDialog>;
+  return <AlertDialog.Root open={filename !== null} onOpenChange={open => { if (!open) finish(false); }}>
+    <AlertDialog.Content data-panel-overlay maxWidth="420px">
+      <AlertDialog.Title>删除这条录制？</AlertDialog.Title>
+      <AlertDialog.Description size="2" color="gray">{filename} 将被永久删除，此操作无法撤销。</AlertDialog.Description>
+      <Flex justify="end" gap="2" mt="4">
+        <AlertDialog.Cancel><Button color="gray" variant="soft">取消</Button></AlertDialog.Cancel>
+        <AlertDialog.Action><Button color="red" onClick={() => finish(true)}><Trash2 size={15} />确认删除</Button></AlertDialog.Action>
+      </Flex>
+    </AlertDialog.Content>
+  </AlertDialog.Root>;
 }
 
 export function App() {
-  return <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
-    <OpeningExperience />
-    <DeleteConfirmation />
-    <Button id="sidebar-toggle" variant="ghost" className="sidebar-toggle is-collapsed" aria-label="展开EmbodiedAR控制面板" aria-controls="hud" aria-expanded="false" title="移至左侧边缘展开控制面板"><ChevronRight aria-hidden="true" /></Button>
-    <aside id="hud" className="sidebar is-collapsed" aria-label="EmbodiedAR控制面板" aria-hidden="true" inert>
-      <header className="sidebar-header">
-        <div className="brand-row"><div className="brand"><div><h1>EmbodiedAR</h1><p>人机交互可视化系统</p></div></div><ThemeToggle /></div>
-        <div className="system-summary"><Badge variant="secondary" className="system-badge"><span id="system-status-dot" className="status-dot status-idle" /><span id="system-status">等待连接设备</span></Badge><div id="status" className="last-update" role="status" /></div>
-        <div id="error-row" className="error-row" hidden><span className="error-label">运行提示</span><span id="error-message">-</span></div>
-        <div id="renderer-error" className="error-row" role="alert" hidden>三维组件加载失败。请检查网络后刷新；仍可切换面板和主题。</div>
-      </header>
-      <section className="view-controls"><nav className="camera-controls" aria-label="相机视角">
-        <Action id="free-view" variant="outline" aria-pressed="true" disabled><Camera />自由</Action>
-        <Action id="robot-view" variant="outline" aria-pressed="false" disabled><Bot />机器人</Action>
-        <Action id="smpl-view" variant="outline" aria-pressed="false" disabled><UserRound />真人</Action>
-      </nav></section>
-      <WorkspaceTabs />
-    </aside>
-  </MotionConfig>;
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  return <Theme appearance={dark ? 'dark' : 'light'} grayColor="slate" radius="medium" scaling="95%" hasBackground={false}>
+    <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+      <OpeningExperience />
+      <DeleteConfirmation />
+      <IconButton id="sidebar-toggle" variant="ghost" color="gray" className="sidebar-toggle is-collapsed" aria-label="展开 SymbioSim 控制面板" aria-controls="hud" aria-expanded="false" title="移至左侧边缘展开控制面板"><ChevronRight aria-hidden="true" /></IconButton>
+      <aside id="hud" className="sidebar is-collapsed" aria-label="SymbioSim 控制面板" aria-hidden="true" inert>
+        <header className="sidebar-header">
+          <div className="system-summary">
+            <Badge variant="soft" className="system-badge"><span id="system-status-dot" className="status-dot status-idle" /><span id="system-status">等待连接设备</span></Badge>
+            <div id="status" className="last-update" role="status" />
+            <LastUpdate />
+            <IconButton id="panel-close" size="1" variant="surface" aria-label="关闭控制面板" title="关闭控制面板"><X /></IconButton>
+          </div>
+          <div id="error-row" className="error-row" hidden><span className="error-label">运行提示</span><span id="error-message">-</span></div>
+          <div id="renderer-error" className="error-row" role="alert" hidden>三维组件加载失败。请检查网络后刷新；仍可切换面板和主题。</div>
+        </header>
+        <section className="view-controls" aria-labelledby="view-controls-label"><div id="view-controls-label" className="section-label">观察视角</div><nav className="camera-controls" aria-label="相机视角">
+          <Button id="free-view" variant="surface" aria-pressed="true" {...disabledUntilReady}><Camera />自由</Button>
+          <Button id="robot-view" variant="surface" aria-pressed="false" {...disabledUntilReady}><Bot />机器人</Button>
+          <Button id="smpl-view" variant="surface" aria-pressed="false" {...disabledUntilReady}><UserRound />真人</Button>
+        </nav></section>
+        <WorkspaceTabs />
+        <footer className="panel-footer"><span><ArrowLeftToLine aria-hidden="true" />点击画面或按键收起</span><Kbd size="1">Esc</Kbd></footer>
+      </aside>
+      <ViewerOverlay theme={<ThemeToggle dark={dark} setDark={setDark} />} />
+    </MotionConfig>
+  </Theme>;
 }

@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { mockRuntime } from './mock-runtime.js';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('embodiedar-opening-seen', '1'));
@@ -12,52 +11,13 @@ async function openPanel(page) {
   await page.mouse.move(150, 200);
 }
 
-async function mockRuntime(page) {
-  const calls = [];
-  const motion = { loaded: false, playing: false, filename: '', position_seconds: 0, duration_seconds: 2, speed: 1, fps: 30, robot_frame_count: 61, frame_index: 0, vr_status: 'idle' };
-  const playback = { mode: 'live', loaded: false, playing: false, duration_seconds: 12, position_seconds: 0, speed: 1 };
-  const recording = { active: false, state: 'idle', saving: [] };
-  await page.route('https://cdn.jsdelivr.net/npm/three@0.180.0/**', async route => {
-    const name = new URL(route.request().url()).pathname.split('three@0.180.0/')[1];
-    await route.fulfill({ contentType: 'text/javascript', body: await readFile(path.resolve('node_modules/three', name), 'utf8'), headers: { 'Access-Control-Allow-Origin': '*' } });
-  });
-  await page.route('https://sparkjs.dev/**', route => route.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: `import { Group, Box3, Vector3 } from 'three'; export class SparkRenderer extends Group {} export class SplatMesh extends Group { initialized = Promise.resolve(); dispose(){} getBoundingBox(){return new Box3(new Vector3(-2,-2,0),new Vector3(2,2,2))} }` }));
-  await page.route('**/state', route => route.fulfill({ json: { system_status: 'DISCONNECTED', components: {}, timestamp: Date.now() / 1000, human: null, robot: null, robot_motion: motion } }));
-  await page.route('**/api/**', async route => {
-    const url = new URL(route.request().url()).pathname;
-    const post = route.request().method() === 'POST';
-    const payload = post ? route.request().postDataJSON() : {};
-    if (post) calls.push({ url, payload });
-    if (url === '/api/s53-motions') return route.fulfill({ json: { ok: true, filenames: ['motion.json'] } });
-    if (url === '/api/scenes') return route.fulfill({ json: { ok: true, filenames: [] } });
-    if (url === '/api/recordings') return route.fulfill({ json: { ok: true, recordings: [{ filename: 'sample.json.gz', duration_seconds: 12, human_frame_count: 120, robot_frame_count: 120 }] } });
-    if (url === '/api/robot-motion/load') Object.assign(motion, { loaded: true, playing: false, filename: payload.filename, position_seconds: 0, vr_status: 'prepared' });
-    if (url === '/api/robot-motion/play') Object.assign(motion, { playing: true, vr_status: 'sending' });
-    if (url === '/api/robot-motion/pause') Object.assign(motion, { playing: false, vr_status: 'paused' });
-    if (url === '/api/robot-motion/stop') Object.assign(motion, { playing: false, position_seconds: 0, vr_status: 'stopped' });
-    if (url === '/api/robot-motion/seek') motion.position_seconds = payload.time;
-    if (url === '/api/robot-motion/speed') motion.speed = payload.speed;
-    if (url === '/api/playback/load') Object.assign(playback, { mode: 'playback', loaded: true, filename: payload.filename });
-    if (url === '/api/playback/play') playback.playing = true;
-    if (url === '/api/playback/pause') playback.playing = false;
-    if (url === '/api/playback/stop') Object.assign(playback, { playing: false, position_seconds: 0 });
-    if (url === '/api/playback/exit') Object.assign(playback, { mode: 'live', loaded: false, playing: false });
-    if (url === '/api/playback/seek') playback.position_seconds = payload.time;
-    if (url === '/api/playback/speed') playback.speed = payload.speed;
-    if (url === '/api/recording/start') Object.assign(recording, { active: true, state: 'recording' });
-    if (url === '/api/recording/stop') Object.assign(recording, { active: false, state: 'idle' });
-    await route.fulfill({ json: { ok: true, robot_motion: motion, recording, playback } });
-  });
-  return calls;
-}
-
 test('new panel retains separate JSON loading, playback and scene controls', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const calls = await mockRuntime(page);
   await page.goto('/');
-  await expect(page).toHaveTitle('EmbodiedAR · 人机交互可视化系统');
-  await expect(page.locator('.brand h1')).toHaveText('EmbodiedAR');
+  await expect(page).toHaveTitle('SymbioSim · 人机交互可视化系统');
+  await expect(page.locator('.wordmark h1')).toHaveText('SymbioSim');
   await openPanel(page);
   await expect(page.locator('#connect-devices')).toBeEnabled();
   const rewind = page.locator('#s53-motion-rewind');
@@ -86,7 +46,7 @@ test('new panel retains separate JSON loading, playback and scene controls', asy
   await expect.poll(() => calls.some(call => call.url === '/api/robot-motion/seek' && call.payload.time > 0)).toBe(true);
   await expect(toggle).toBeEnabled();
   const seeksBeforeClick = calls.filter(call => call.url === '/api/robot-motion/seek').length;
-  const track = page.locator('#tab-controls [data-slot="slider-track"]');
+  const track = page.locator('#tab-controls .rt-SliderTrack');
   await track.click({ position: { x: (await track.boundingBox()).width * 0.6, y: 3 } });
   await expect.poll(() => calls.some(call => call.url === '/api/robot-motion/seek' && call.payload.time > 0.5)).toBe(true);
   await expect(toggle).toBeEnabled();
@@ -169,9 +129,118 @@ test('recording controls and timeline remain functional across tab switches', as
   await expect(toggle.locator('[data-playback-icon="play"]')).toBeVisible();
   await expect(page.locator('#playback-stop')).toHaveCSS('border-left-width', '0px');
   await expect(page.locator('#playback-stop')).toBeEnabled();
+  await page.locator('[data-playback-speed="2"]').click();
+  await expect.poll(() => calls.some(call => call.url === '/api/playback/speed' && call.payload.speed === 2)).toBe(true);
   await page.locator('#playback-stop').click();
   await expect.poll(() => calls.some(call => call.url === '/api/playback/stop')).toBe(true);
   await expect(page.locator('#playback-exit')).toBeEnabled();
   await page.locator('#playback-exit').click();
   expect(errors).toEqual([]);
+});
+
+test('deck pins the selected tab, restores focus and leaves the full viewport to the renderer', async ({ page }) => {
+  await mockRuntime(page);
+  await page.goto('/');
+  const trigger = page.locator('#sidebar-toggle');
+  const panel = page.locator('#hud');
+  const controls = page.locator('.mode-nav [data-tab="controls"]');
+  const recording = page.locator('.mode-nav [data-tab="recording"]');
+  await expect(trigger).toHaveAccessibleName('展开 SymbioSim 控制面板');
+  await expect(page.locator('.mode-nav button')).toHaveCount(2);
+  await expect(page.locator('#scene')).toHaveCount(1);
+  await expect(page.locator('#free-view')).toBeEnabled();
+  await recording.click();
+  await expect(panel).toHaveAttribute('data-pinned', '');
+  await expect(page.locator('#recording-tab')).toHaveAttribute('aria-selected', 'true');
+  await expect(recording).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(720, 450);
+  await page.waitForTimeout(400); // Past the edge-hover close delay.
+  await expect(trigger).toHaveAccessibleName('收起 SymbioSim 控制面板');
+  await expect(page.locator('#tab-recording')).toBeVisible();
+  await controls.click();
+  await expect(page.locator('#controls-tab')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#tab-recording')).toBeAttached();
+  await expect(page.locator('#tab-recording')).toBeHidden();
+  await page.locator('#show-registered-scene-switch').click();
+  await expect(page.locator('#show-registered-scene')).not.toBeChecked();
+  await page.locator('#panel-close').click();
+  await expect(panel).toHaveAttribute('inert', '');
+  await expect(controls).toBeFocused();
+  await controls.press('Enter');
+  await expect(panel).toHaveAttribute('data-pinned', '');
+  await expect(page.locator('#show-registered-scene-switch')).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(controls).toBeFocused();
+  await controls.click();
+  await expect(panel).toHaveAttribute('data-pinned', '');
+  await page.mouse.click(720, 450);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 1050, height: 720 });
+  await expect(page.locator('#scene')).toHaveAttribute('width', '1050');
+  await expect(page.locator('#scene')).toHaveAttribute('height', '720');
+  await expect.poll(() => page.evaluate(() => document.elementFromPoint(525, 360)?.id)).toBe('scene');
+  await page.mouse.move(525, 360);
+  await page.mouse.down();
+  await page.mouse.move(2, 360, { steps: 5 });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await page.mouse.up();
+  await page.mouse.move(525, 360);
+  await openPanel(page);
+  await expect(panel).not.toHaveAttribute('data-pinned', '');
+  await page.mouse.move(850, 450);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('monitor reads live status, shows FPS and logs, and closes before the drawer on Escape', async ({ page }) => {
+  const calls = await mockRuntime(page);
+  await page.goto('/');
+  const monitor = page.locator('.monitor-summary');
+  await expect(monitor).toHaveAttribute('title', /未连接/);
+  await page.locator('[data-tab="controls"]').click();
+  await page.locator('#connect-devices').click();
+  await expect.poll(() => calls.some(call => call.url === '/api/connect_devices')).toBe(true);
+  await expect(page.locator('.viewer-notice')).toContainText('操作已完成');
+  await page.getByRole('button', { name: '关闭通知' }).click();
+  await page.locator('#robot-view').click();
+  await expect(page.locator('.viewer-notice')).toContainText('当前无法切换到机器人视角');
+  await expect(page.locator('.camera-switch [aria-pressed=true]')).toHaveAccessibleName('自由');
+  await page.locator('#s53-motion-load').click();
+  await expect(page.locator('#s53-motion-status')).toContainText('已加载，等待播放');
+  await page.locator('#s53-motion-toggle').click();
+  await expect(page.locator('#stop')).toBeEnabled();
+  await page.locator('#stop').click();
+  await expect.poll(() => calls.some(call => call.url === '/api/stop')).toBe(true);
+  await monitor.click();
+  await expect(monitor).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.trend strong')).toHaveText(/[1-9]\d* FPS/);
+  await expect(page.locator('.trend-chart polyline').first()).toBeAttached();
+  await expect(page.locator('.metric-list')).toContainText(/\d\d:\d\d:\d\d/);
+  await page.locator('.viewer-logs summary').click();
+  await expect(page.locator('.logs-list')).toContainText('正在播放 · motion.json');
+  await page.getByRole('button', { name: '清空日志' }).click();
+  await expect(page.locator('.logs-list')).toHaveText('暂无运行记录');
+  await page.keyboard.press('Escape');
+  await expect(monitor).toBeFocused();
+  await expect(monitor).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#hud')).toHaveAttribute('data-pinned', '');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#hud')).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('delete confirmation protects the pinned recording panel and only submits after confirmation', async ({ page }) => {
+  const calls = await mockRuntime(page);
+  await page.goto('/');
+  await page.locator('[data-tab="recording"]').click();
+  await page.locator('#recordings-refresh').click();
+  await page.locator('#recording-select').selectOption('sample.json.gz');
+  await page.locator('#recording-delete').click();
+  await expect(page.getByRole('alertdialog')).toContainText('sample.json.gz');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.locator('#hud')).toHaveAttribute('aria-hidden', 'false');
+  expect(calls).toHaveLength(0);
+  await page.locator('#recording-delete').click();
+  await page.getByRole('button', { name: '确认删除' }).click();
+  await expect(page.locator('#recording-playback-message')).toHaveText('已删除：sample.json.gz');
+  expect(calls).toEqual([{ url: '/api/recordings/delete', payload: { filename: 'sample.json.gz' } }]);
 });

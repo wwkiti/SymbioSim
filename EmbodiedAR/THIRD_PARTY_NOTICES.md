@@ -9,7 +9,7 @@
 | `smpl/smpl.py` | 文件头声明借用并扩展自 [SPIN](https://github.com/nkolot/SPIN)；[上游 LICENSE](https://github.com/nkolot/SPIN/blob/master/LICENSE) | 保留注释，补充 [许可原文](licenses/SPIN-LICENSE.txt)；发布前核对具体版本和改动范围 |
 | `vendor/three/` | Three.js；MIT | 保留目录内 [LICENSE](visualization/frontend/web_viewer/vendor/three/LICENSE)；现有前端文档标记版本 0.180.0 |
 | `vendor/spark/spark.module.js` | Spark；上游 2.1.0 为 MIT | 补充该版本 [许可原文](licenses/Spark-2.1.0-LICENSE.txt)，发布前确认本地构建来源及版本 |
-| `ui/components/ui/` | shadcn/ui；MIT | 保留已有 [LICENSE.shadcn.md](visualization/frontend/web_viewer/ui/components/ui/LICENSE.shadcn.md) |
+| `@radix-ui/themes` 3.3.0 | [Radix Themes](https://github.com/radix-ui/themes)（MIT，WorkOS） | 组件与样式随前端构建产物本地分发，包内的 MIT 许可原文已收入 [npm 许可材料](licenses/npm-dependencies.txt) |
 | React、Radix UI、Motion、Lucide 等 npm 依赖 | 由 `package.json` 与 `package-lock.json` 记录 | 已汇总 87 个生产依赖包的 [许可材料](licenses/npm-dependencies.txt)；保留捆绑许可注释/伴随文件 |
 | `react-remove-scroll-bar` 2.3.8 | npm 包声明 MIT，但未附许可文件 | 已保留 [当前上游许可参考](licenses/react-remove-scroll-bar-upstream-LICENSE.txt)；与安装版本的对应关系待核对 |
 | SMPL 模型与相关数据 | [SMPL 官方网站](https://smpl.is.tue.mpg.de/)；按各文件来源及授权核对 | 留在本地，不进入源码包；模型、回归器和衍生数据需分别核对 |

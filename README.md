@@ -30,7 +30,7 @@ When a humanoid sits down in AR, does it meet the real chair at the right height
 - **Reconstruction** — View 3D Gaussian splatting (3DGS) scenes and meshes exported by your own pipeline.
 - **Alignment** — Match a pre-registered scene to the laboratory origin and heading using two floor markers.
 - **Robot interaction** — Play Kuavo S53 motion alongside live or recorded human movement.
-- **Evaluation and feedback** — Review recordings now. Automated metrics and reports are planned.
+- **Evaluation and feedback** — Step through recordings, bookmark frames and export notes as JSON. Automated metrics and reports are planned.
 - **Extensible toolbox** — Develop and test one method independently, then share its outputs with other modules.
 
 ## 3. Quick Start
@@ -144,61 +144,53 @@ For example, if a chair landmark exceeds the distance threshold in the [sample r
 
 ### Web Viewer Walkthrough
 
-Follow the S53 from standing to sitting. Press `Esc` to skip the opening handshake, then move the pointer to the **left edge** to open the drawer. Select any screenshot for a closer look.
+When does the S53 first touch the seat? Use the Radix Themes workbench in Glacier Slate Blue to find that frame, check it from another angle and share a note. Select a screenshot to see it at full size.
 
-<table>
-<tr>
-<td width="58%">
+#### 1. Spatio-temporal workbench
 
-[![Control drawer with the S53 motion paused at 0.7 seconds above the floor grid](docs/assets/web_ui_control.png)](docs/assets/web_ui_control.png)
+[![Kuavo S53 seated in a reconstructed room, with the scene and motion above and three diamond bookmarks on the timeline below](docs/assets/web_ui_workbench.png)](docs/assets/web_ui_workbench.png)
 
-</td>
-<td>
+- **Telemetry bar.** The official SymbioSim badge sits beside the active scene and track chips. **PC Web ⇄ PICO** shows the **TCP** robot stream and **UDP** body tracking separately. Click it to open device settings.
+- **View.** Switch between **自由** (Free), **机器人** (Robot) and **真人** (Human) when pose data is available. In Free view, drag to orbit, right-drag to pan and scroll to zoom. Press `H` to toggle Pure View. Use the moon or sun icon to switch between Glacier Light and Glacier Dark.
+- **Timeline.** The full-width timeline follows the loaded S53 motion or the active replay. Drag along the ruler to seek and read the timecode and frame counter in tabular digits. Press `Space` to play or pause, step one frame (1/30 s) with `←` or `→`, and click the speed button to cycle through **0.5× / 1× / 2×**.
+- **Performance & Runtime Log.** Click the live FPS reading (**60 FPS** here) to see the last 60 seconds of browser frame rates, check uptime and expand **运行日志**.
 
-**1 · Control (控制)**
+#### 2. Configuration drawer
 
-For an offline preview, skip **连接设备**. For live VR, click it and wait for the headset to connect before playing.
+[![The Control drawer beside the top bar and timeline, showing device connections, sit_on_chair.json and the registered scene](docs/assets/web_ui_control.png)](docs/assets/web_ui_control.png)
 
-**Select S53 JSON → 加载 (Load) → ▶ (Play)**. Loading previews frame 0. Press the same button to pause, drag the timeline to seek or choose **0.5×**, **1×** or **2×**.
+Hover over the **left edge** to open the drawer, or click **控制** on the bottom bar to keep it open. On desktop, the top bar and timeline stay visible beside it. Press `Esc` to collapse it.
 
-</td>
-</tr>
-<tr>
-<td width="58%">
+1. **Device Connection (设备连接).** Leave devices off for offline PC viewing. For live use, click **连接设备**, check the TCP and UDP indicators and use **停止** to stop the listeners.
+2. **S53 Motion (机器人动作).** Select a JSON file from `EmbodiedAR/kuavo_s53_data/` and click **加载** to preview frame 0. Press **▶** to play. For VR playback, connect the headset first.
+3. **Scene & Display (场景与显示).** Refresh the list for `EmbodiedAR/scene/` and choose a registered 3DGS scene such as `3dgs_registered.ply`, a `.splat`, `.spz` or `.ksplat` file, or a PLY triangle mesh. Toggle **显示三维场景** to compare the pose with and without the room. The grid stays visible.
 
-[![Scene and Display with 3dgs_registered.ply loaded and the S53 lowering toward the chair](docs/assets/web_ui_scene_display.png)](docs/assets/web_ui_scene_display.png)
+#### 3. Evaluation bookmarks & JSON export
 
-</td>
-<td>
+[![Evaluation bookmarks at 1.4, 2.7 and 5.3 seconds with editable tags, notes, jump controls and JSON export](docs/assets/web_ui_bookmarks.png)](docs/assets/web_ui_bookmarks.png)
 
-**2 · Scene & Display (场景与显示)**
+Pause near the seat and press `M` or click **标记** to pin a diamond on the timeline. Open **标记列表** and choose a tag such as **高度偏差** (height error), **接触检查** (contact check), **姿态抖动** (pose jitter) or **待复核** (needs review). Add a note, then click the diamond or its timecode to revisit that frame. In the example, jump to **2.7 s** to check seat contact from the side.
 
-Scroll down in **控制**. Refresh the list and select a registered 3DGS file (`.ply`, `.splat`, `.spz`, `.ksplat`) or a PLY mesh. Toggle **显示三维场景** to compare the room with the bare grid.
+The browser stores bookmarks locally by track type and filename. Click **导出 JSON** to download `<filename>.marks.json` with the scene, track, time in seconds, frame, tag and note.
 
-In **自由** (Free), drag to orbit, right-drag to pan and scroll to zoom. **机器人** (Robot) and **真人** (Human) switch viewpoints when pose data is available. The moon or sun switches between light and dark themes.
+#### 4. Dark theme · Record & Replay
 
-</td>
-</tr>
-<tr>
-<td width="58%">
+[![Glacier Dark with Record and Replay open and the bottom replay track paused at 3.8 seconds](docs/assets/web_ui_record_replay.png)](docs/assets/web_ui_record_replay.png)
 
-[![Record and Replay in dark mode with the robot seated and the saved session paused at 3.4 seconds](docs/assets/web_ui_record_replay.png)](docs/assets/web_ui_record_replay.png)
+With body tracking and robot motion active, open **录制与回放**. Click **开始录制** to record a human–robot trial. Click **结束录制** and wait for the file to finish saving.
 
-</td>
-<td>
+Select `Recording-<timestamp>.json.gz` and click **打开回放**. The bottom timeline switches to the replay track, with independent scrubbing and speed. Try **0.5×** in either theme to check whether both feet stay on the floor. Click **退出回放** to return to the loaded S53 motion.
 
-**3 · Record & Replay (录制与回放)**
+#### Keyboard Shortcuts
 
-With tracking active, use **开始录制** (Start) and **结束录制** (End) to save the human and robot motion. Wait for saving to finish, select `Recording-<timestamp>.json.gz` and click **打开回放**.
+| `Space` | `←` / `→` | `M` | `H` | `Esc` |
+| --- | --- | --- | --- | --- |
+| Play / pause | Step back / forward one frame | Add bookmark | Toggle Pure View | Skip opening or dismiss popover, then drawer |
 
-Drag the replay timeline back to the moment the robot sits. Watch at **0.5×** to check the seat height. Click **退出回放** (Exit replay) to return to S53 motion controls.
-
-</td>
-</tr>
-</table>
+Shortcuts pause while you edit a field or use a dialog.
 
 > [!NOTE]
-> These screenshots use a local `sit_on_chair.json` and a robot-only recording. The scene, motion and recording are outside Git. Only the room has a visibility switch. The viewer shows the robot and human when it has data for them, and the grid stays on.
+> We captured these views on an RTX 4090 using `sit_on_chair.json` and a robot-only recording. The scene, motion and recording are outside Git. Physical PICO tracking and alignment remain unverified.
 
 ### More examples
 
