@@ -8,7 +8,7 @@
 
 [![Project Page](https://img.shields.io/badge/Project_Page-Live-3B6EA5)](https://wwkiti.github.io/SymbioSim/) [![SymBridge paper · SIGGRAPH Asia 2025](https://img.shields.io/badge/SymBridge-SIGGRAPH_Asia_2025-3B6EA5)](https://arxiv.org/abs/2502.07358) [![AG²aussian paper · ICCV 2025](https://img.shields.io/badge/AG%C2%B2aussian-ICCV_2025-3B6EA5)](https://arxiv.org/abs/2508.01740) [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey)](#9-documentation--notices)
 
-[Quick Start](#3-quick-start) · [Alignment & Registration](#4-coordinate-system-alignment--scene-registration) · [Modules](#5-modules) · [Add Your Method](#6-add-your-method) · [Web Viewer Walkthrough](#web-viewer-walkthrough) · [Citation](#8-citation)
+[Quick Start](#3-quick-start) · [Alignment & Registration](#4-coordinate-system-alignment--scene-registration) · [Modules](#5-modules) · [Add Your Method](#6-add-your-method) · [System Overview & Video Demos](#system-overview--video-demos) · [Web Viewer Walkthrough](#web-viewer-walkthrough) · [Citation](#8-citation)
 
 </div>
 
@@ -142,46 +142,69 @@ The [sample report](modules/evaluation/README.md) illustrates a 4 cm error at th
 
 ## 7. Examples
 
+### System Overview & Video Demos
+
+Below are the updated workbench interface and three system demo recordings. Click the screenshot to view it at full resolution; because GitHub Markdown does not render inline relative `<video>` tags, click any video cover image or link below to open the corresponding MP4 file in this repository.
+
+#### System Interface Overview
+
+[![SymbioSim three-camera workbench replaying a human–robot handshake in a 3DGS office scene, with Robot and Human insets on the top right and timeline controls below](docs/assets/web_ui_system_overview.png)](docs/assets/web_ui_system_overview.png)
+
+SymbioSim replays a human–robot `Handshake` trial in the reconstructed 3DGS office scene (`3dgs_registered.ply`) with **three-camera view** enabled (Free main viewport alongside Robot and Human insets), while the bottom timeline displays playback progress, frame position, speed and bookmark controls.
+
+#### Core Feature Demo Videos
+
+| PC Web · Record & Replay (59s) | PC Web · Online Live Inference (27s) |
+| :---: | :---: |
+| <a href="docs/assets/demo_record_replay.mp4"><img src="docs/assets/demo_record_replay_poster.jpg" width="460" alt="Cover frame for the PC web Record and Replay demo showing three-camera playback and timeline evaluation bookmarks"></a> | <a href="docs/assets/demo_live_inference.mp4"><img src="docs/assets/demo_live_inference_poster.jpg" width="460" alt="Cover frame for the PC web Online Live Inference demo showing live Handshake inference metrics and human–robot handshake"></a> |
+| Opens a saved `Bend` recording and demonstrates play/stop, 0.5×–2× speed switching, timeline scrubbing, adding and revisiting evaluation bookmarks, inspecting tag categories and system performance, and switching viewpoints in three-camera replay. · [Watch / Download MP4](docs/assets/demo_record_replay.mp4) | Connects PICO and VR (TCP/UDP ready) and runs live `Handshake` interaction inference, driving Kuavo S53 to shake hands with the human model in the 3D office scene while displaying live prediction count, inference FPS, latency and VR streaming status. · [Watch / Download MP4](docs/assets/demo_live_inference.mp4) |
+
+| PICO 4 Ultra · AR Live Interaction (20s) |
+| :---: |
+| <a href="docs/assets/demo_ar_live_interaction.mp4"><img src="docs/assets/demo_ar_live_interaction_poster.jpg" width="460" alt="Cover frame for the PICO 4 Ultra first-person AR live interaction demo showing virtual Kuavo S53 and the floating S53 interaction panel"></a> |
+| First-person PICO 4 Ultra AR passthrough view showing the spatially aligned virtual Kuavo S53 and the floating `S53 实时交互` panel; the operator starts and stops live `Handshake` inference via controller ray as the robot extends its arm toward the controller, with live TCP/UDP rates and inference FPS displayed. · [Watch / Download MP4](docs/assets/demo_ar_live_interaction.mp4) |
+
 ### Web Viewer Walkthrough
 
-This walkthrough uses the S53 sitting motion to show how to switch viewpoints, inspect seat contact frame by frame, bookmark key frames and export notes.
+The walkthrough below covers the main interface and workflows of the spatio-temporal workbench, including three-camera replay, live interaction inference, evaluation bookmarks and record/replay.
 
 #### 1. Spatio-temporal workbench
 
 The workbench uses Radix Themes with the Glacier Slate Blue palette. Select any screenshot to view it at full size.
 
-[![Kuavo S53 seated in a reconstructed room, with the scene and motion above and three diamond bookmarks on the timeline below](docs/assets/web_ui_workbench.png)](docs/assets/web_ui_workbench.png)
+[![SymbioSim spatio-temporal workbench replaying a Bend recording in Human main view with three-camera view enabled, showing Free and Robot insets on the right and frame 582/854 with three diamond bookmarks below](docs/assets/web_ui_workbench_multiview.png)](docs/assets/web_ui_workbench_multiview.png)
 
 - **Status bar.** The top bar shows the SymbioSim logo and the active scene and track filenames. **PC Web ⇄ PICO** shows the outgoing robot motion stream (**TCP**) and incoming body tracking data (**UDP**) separately. Click it to open device settings.
-- **View.** Switch between **自由** (Free), **机器人** (Robot) and **真人** (Human) when pose data is available. In Free view, drag to orbit, right-drag to pan and scroll to zoom. Press `H` to toggle Pure View. Use the moon or sun icon to switch between Glacier Light and Glacier Dark.
+- **View.** Switch between **自由** (Free), **机器人** (Robot) and **真人** (Human) when pose data is available, and toggle **三屏** (three-camera view) to display the main viewport alongside two auxiliary previews. In Free view, drag to orbit, right-drag to pan and scroll to zoom. Press `H` to toggle Pure View. Use the moon or sun icon to switch between Glacier Light and Glacier Dark.
 - **Timeline.** The full-width timeline follows the loaded S53 motion or the active replay. Drag along the ruler to seek and read the timecode and frame counter in tabular digits. Press `Space` to play or pause, step one frame (1/30 s) with `←` or `→`, and click the speed button to cycle through **0.5× / 1× / 2×**.
-- **Performance & Runtime Log.** Click the live FPS reading (**60 FPS** here) to see the last 60 seconds of browser frame rates, check uptime and expand **运行日志**.
+- **Performance & Runtime Log.** Click the live FPS reading (**75 FPS** here) to see the last 60 seconds of browser frame rates, check uptime and expand **运行日志**.
 
 #### 2. Control Panel
 
-[![The control panel beside the top bar and timeline, showing device connections, sit_on_chair.json and the registered scene](docs/assets/web_ui_control.png)](docs/assets/web_ui_control.png)
+[![The control panel showing ready device connections, unloaded offline S53 motion controls, active Handshake live interaction inference and the loaded 3DGS scene](docs/assets/web_ui_control_inference.png)](docs/assets/web_ui_control_inference.png)
 
-Hover over the **left edge** to open the control panel, or click **控制** on the bottom bar to keep it open. On desktop, the top bar and timeline stay visible beside it. Press `Esc` to collapse it.
+Hover over the **left edge** to open the control panel, or click **控制** on the bottom bar to keep it open. On desktop, the top bar and bottom bar stay visible beside it. Press `Esc` to collapse it.
 
 1. **Device Connection (设备连接).** Leave devices off for offline PC viewing. For live use, click **连接设备**, check the TCP and UDP indicators and use **停止** to stop the listeners.
 2. **S53 Motion (机器人动作).** Select a JSON file from `EmbodiedAR/kuavo_s53_data/` and click **加载** to preview frame 0. Press **▶** to play. For VR playback, connect the headset first.
-3. **Scene & Display (场景与显示).** Refresh the list for `EmbodiedAR/scene/` and choose a registered 3DGS scene such as `3dgs_registered.ply`, a `.splat`, `.spz` or `.ksplat` file, or a PLY triangle mesh. Toggle **显示三维场景** to compare the pose with and without the room. The grid stays visible.
+3. **Live Interaction Inference (实时交互推理).** After connecting devices, pick an interaction action (`Handshake` here), toggle **发送至 VR** if needed, and click **开始推理** to drive the model live; use **新一轮** or **停止推理** at any time while monitoring predicted frames, inference FPS and latency.
+4. **Scene & Display (场景与显示).** Refresh the list for `EmbodiedAR/scene/` and choose a registered 3DGS scene such as `3dgs_registered.ply`, a `.splat`, `.spz` or `.ksplat` file, or a PLY triangle mesh. Toggle **显示三维场景** to compare the pose with and without the room. The grid stays visible.
 
 #### 3. Evaluation bookmarks & JSON export
 
 [![Evaluation bookmarks at 1.4, 2.7 and 5.3 seconds with editable tags, notes, jump controls and JSON export](docs/assets/web_ui_bookmarks.png)](docs/assets/web_ui_bookmarks.png)
 
-Pause near the seat and press `M` or click **标记** to pin a diamond on the timeline. Open **标记列表** and choose a tag such as **高度偏差** (height error), **接触检查** (contact check), **姿态抖动** (pose jitter) or **待复核** (needs review). Add a note, then click the diamond or its timecode to revisit that frame. In the example, jump to **2.7 s** to check seat contact from the side.
+Using an S53 sitting replay as an example, pause near the seat and press `M` or click **标记** to pin a diamond on the timeline. Open **标记列表** and choose a tag such as **高度偏差** (height error), **接触检查** (contact check), **姿态抖动** (pose jitter) or **待复核** (needs review). Add a note, then click the diamond or its timecode to revisit that frame. In the example, jump to **2.7 s** to check seat contact from the side.
 
 The browser stores bookmarks locally by track type and filename. Click **导出 JSON** to download `<filename>.marks.json` with the scene, track, time in seconds, frame, tag and note.
 
 #### 4. Record & Replay
 
-[![Glacier Dark with Record and Replay open and the bottom replay track paused at 3.8 seconds](docs/assets/web_ui_record_replay.png)](docs/assets/web_ui_record_replay.png)
+[![Record and Replay open with Bend-20260727-155502.json.gz frame statistics and playback controls, with the bottom replay track paused at 20.5 seconds](docs/assets/web_ui_record_replay_bend.png)](docs/assets/web_ui_record_replay_bend.png)
 
 With body tracking and robot motion active, open **录制与回放**. Click **开始录制** to record a human–robot trial. Click **结束录制** and wait for the file to finish saving.
 
-Select `Recording-<timestamp>.json.gz` and click **打开回放**. The bottom timeline switches to the replay track, with independent scrubbing and speed. Try **0.5×** in either theme to check whether both feet stay on the floor. Click **退出回放** to return to the loaded S53 motion.
+Select a saved `.json.gz` recording (such as `Bend-20260727-155502.json.gz` or `Recording-<timestamp>.json.gz`) and click **打开回放**. The sidebar displays motion, mesh and robot frame statistics while the bottom timeline switches to the replay track for **0.5× / 1× / 2×** speed review and frame stepping. Click **退出回放** to return to live control or offline motion mode.
 
 #### Keyboard Shortcuts
 
@@ -191,7 +214,7 @@ Select `Recording-<timestamp>.json.gz` and click **打开回放**. The bottom ti
 
 Shortcuts are disabled while you edit a field, use a dropdown or have a dialog open.
 
-These screenshots show the local viewer playing S53 motion and replaying a recording in a reconstructed scene.
+These screenshots show the local viewer across three-camera replay, live interaction inference, evaluation bookmarks and record/replay in a reconstructed scene.
 
 - Watch the full demos of a human–robot handshake, box lifting and 3D replay on the [Project Page](https://wwkiti.github.io/SymbioSim/).
 - See the [illustrative evaluation report](modules/evaluation/README.md) for a JSON example of registration error, the threshold and suggested corrections.

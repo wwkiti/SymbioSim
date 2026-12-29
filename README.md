@@ -8,7 +8,7 @@
 
 [![项目主页](https://img.shields.io/badge/Project_Page-Live-3B6EA5)](https://wwkiti.github.io/SymbioSim/) [![SymBridge 论文 · SIGGRAPH Asia 2025](https://img.shields.io/badge/SymBridge-SIGGRAPH_Asia_2025-3B6EA5)](https://arxiv.org/abs/2502.07358) [![AG²aussian 论文 · ICCV 2025](https://img.shields.io/badge/AG%C2%B2aussian-ICCV_2025-3B6EA5)](https://arxiv.org/abs/2508.01740) [![许可证待定](https://img.shields.io/badge/License-TBD-lightgrey)](#9-详细文档与说明)
 
-[快速开始](#3-快速开始) · [坐标系对齐与场景配准](#4-坐标系对齐与场景配准) · [核心模块](#5-核心模块) · [接入你的方法](#6-接入你的方法--扩展指南) · [系统界面与功能介绍](#系统界面与功能介绍) · [引用说明](#8-引用说明)
+[快速开始](#3-快速开始) · [坐标系对齐与场景配准](#4-坐标系对齐与场景配准) · [核心模块](#5-核心模块) · [接入你的方法](#6-接入你的方法--扩展指南) · [系统总览与功能演示](#系统总览与功能演示) · [系统界面与功能介绍](#系统界面与功能介绍) · [引用说明](#8-引用说明)
 
 </div>
 
@@ -142,46 +142,69 @@ Web 端发送 S53 动作时，将世界位置 `[x, y, z]` 转换为 Unity 的 `[
 
 ## 7. 示例展示
 
+### 系统总览与功能演示
+
+以下展示最新系统工作台界面及三段实机录屏。点击截图可查看原图；受 GitHub Markdown 渲染限制，点击视频封面图或下方链接即可打开仓库内对应 MP4 文件。
+
+#### 系统界面总览
+
+[![SymbioSim 三屏同显工作台界面，在办公室 3DGS 场景中回放人体与夸父 S53 的握手动作，右上角同时显示机器人与真人视角，底部展示时间轴与标记控件](docs/assets/web_ui_system_overview.png)](docs/assets/web_ui_system_overview.png)
+
+SymbioSim 在办公室三维高斯泼溅（3DGS）场景（`3dgs_registered.ply`）中回放人机握手动作（`Handshake`），开启**三屏同显**（自由主视图与右上角机器人、真人双辅助视角），底部时间轴展示回放进度、帧位置、播放速度与评测标记控件。
+
+#### 核心功能演示视频
+
+| PC Web · 录制与回放（59s） | PC Web · 在线交互推理（27s） |
+| :---: | :---: |
+| <a href="docs/assets/demo_record_replay.mp4"><img src="docs/assets/demo_record_replay_poster.jpg" width="460" alt="PC Web 端录制与回放演示视频封面，展示三屏同显与时间轴评测标记"></a> | <a href="docs/assets/demo_live_inference.mp4"><img src="docs/assets/demo_live_inference_poster.jpg" width="460" alt="PC Web 端在线交互推理演示视频封面，展示 Handshake 实时推理面板与人机握手"></a> |
+| 打开已有 `Bend` 录制文件，演示播放/停止、0.5×–2× 变速、时间轴跳转、添加并定位评测标记、查看标记分类与系统性能，以及三屏多视角切换回放。 · [观看 / 下载 MP4](docs/assets/demo_record_replay.mp4) | 连接 PICO 与 VR 就绪后启动 `Handshake` 实时交互推理，在三维办公场景中驱动夸父 S53 与人体模型握手，界面实时显示预测帧数、推理帧率、延迟与 VR 同步状态。 · [观看 / 下载 MP4](docs/assets/demo_live_inference.mp4) |
+
+| PICO 4 Ultra · AR 端实时交互（20s） |
+| :---: |
+| <a href="docs/assets/demo_ar_live_interaction.mp4"><img src="docs/assets/demo_ar_live_interaction_poster.jpg" width="460" alt="PICO 4 Ultra 第一人称 AR 透视演示视频封面，展示虚拟夸父 S53 握手交互与 S53 实时交互面板"></a> |
+| PICO 4 Ultra 第一人称 AR 透视画面中展示空间锚点对齐的虚拟夸父 S53 与悬浮 `S53 实时交互` 面板；操作者通过手柄射线启动并停止 `Handshake` 实时推理，机器人伸出手臂向手柄靠近响应，面板同步显示 TCP/UDP 频率与实时推理帧率。 · [观看 / 下载 MP4](docs/assets/demo_ar_live_interaction.mp4) |
+
 ### 系统界面与功能介绍
 
-以下以 S53 落座为例，介绍如何在科研时空评测台中切换视角、逐帧检查机器人与椅面的接触、标记关键帧并导出评测备注。
+以下展示科研时空评测台的主要界面与操作流程，涵盖三屏多视角回放、实时交互推理、评测标记与录制回放。
 
 #### 1. 科研时空评测台
 
 工作台采用 Radix Themes 和冰川灰蓝（Glacier Slate Blue）配色。点击截图可查看原图。
 
-[![夸父 S53 坐在重建房间的椅子上，顶部显示场景和动作，底部时间轴上有三个菱形标记](docs/assets/web_ui_workbench.png)](docs/assets/web_ui_workbench.png)
+[![SymbioSim 科研时空评测台在真人主视角与三屏同显下回放 Bend 录制文件，右上与右下分别显示自由与机器人视角，底部时间轴显示第 582/854 帧与三个菱形标记](docs/assets/web_ui_workbench_multiview.png)](docs/assets/web_ui_workbench_multiview.png)
 
 - **顶部状态栏**显示 SymbioSim 徽标、当前场景和轨道文件名。**PC Web ⇄ PICO** 分别显示机器人动作下发（**TCP**）和人体追踪数据接收（**UDP**）两条链路的状态，点击可打开设备连接设置。
-- **视角切换器**提供**自由 / 机器人 / 真人**三种视角。自由视角下，左键拖动旋转、右键拖动平移、滚轮缩放。机器人和真人视角分别需要对应的姿态数据。按 `H` 进入或退出纯净视图，点击月亮或太阳图标切换浅色（Glacier Light）与深色（Glacier Dark）主题。
+- **视角切换器**提供**自由 / 机器人 / 真人**三种视角，并支持开启**三屏**同显主视图与两个辅助视角预览。自由视角下，左键拖动旋转、右键拖动平移、滚轮缩放。机器人和真人视角分别需要对应的姿态数据。按 `H` 进入或退出纯净视图，点击月亮或太阳图标切换浅色（Glacier Light）与深色（Glacier Dark）主题。
 - **底部通栏时间轴**自动跟随已加载的 S53 动作或当前回放轨道。沿刻度尺拖动定位，对照等宽时间码和帧计数器查看进度。按 `Space` 播放或暂停，按 `←` 或 `→` 每次后退或前进一帧（1/30 秒）。点击倍速按钮可在 **0.5× / 1× / 2×** 之间循环切换。
-- 点击右下角的实时帧率（图中为 **60 FPS**）打开**系统性能**，查看最近 60 秒的页面帧率曲线和运行时长，再展开**运行日志**排查问题。
+- 点击右下角的实时帧率（图中为 **75 FPS**）打开**系统性能**，查看最近 60 秒的页面帧率曲线和运行时长，再展开**运行日志**排查问题。
 
 #### 2. 控制台
 
-[![左侧控制台显示设备连接、sit_on_chair.json 和已配准场景，顶部状态栏和底部时间轴完整可见](docs/assets/web_ui_control.png)](docs/assets/web_ui_control.png)
+[![左侧控制台显示设备连接已就绪、未加载离线动作时的机器人动作区、正在运行 Handshake 的实时交互推理区以及已加载的 3DGS 场景](docs/assets/web_ui_control_inference.png)](docs/assets/web_ui_control_inference.png)
 
-鼠标移到**屏幕左边缘**即可展开控制台，点击底栏的**控制**可将它固定在左侧。桌面端会为控制台留出空间，顶部状态栏和底部时间轴均不受遮挡。按 `Esc` 收起。
+鼠标移到**屏幕左边缘**即可展开控制台，点击底栏的**控制**可将它固定在左侧。桌面端会为控制台留出空间，顶部状态栏和底部栏均不受遮挡。按 `Esc` 收起。
 
 1. **设备连接**。电脑离线查看时保持关闭。需要实时联动时点击**连接设备**，分别检查 TCP 和 UDP 状态，结束后点击**停止**关闭监听。
 2. **机器人动作**。在 `EmbodiedAR/kuavo_s53_data/` 中选择 S53 JSON 动作文件，点击**加载**预览第 0 帧，再点击 **▶** 播放。需要同步到 VR 时，请先连接头显。
-3. **场景与显示**。刷新 `EmbodiedAR/scene/` 下的文件列表，选择已配准的 3DGS 场景（如 `3dgs_registered.ply`）、`.splat`、`.spz`、`.ksplat` 文件或 PLY 三角网格。切换**显示三维场景**，对比有无房间背景时的姿态，地面网格始终可见。
+3. **实时交互推理**。连接设备后选择交互动作（图中为 `Handshake`）并按需开启**发送至 VR**，点击**开始推理**实时驱动模型，可随时**新一轮**或**停止推理**，并查看预测帧数、推理帧率与延迟。
+4. **场景与显示**。刷新 `EmbodiedAR/scene/` 下的文件列表，选择已配准的 3DGS 场景（如 `3dgs_registered.ply`）、`.splat`、`.spz`、`.ksplat` 文件或 PLY 三角网格。切换**显示三维场景**，对比有无房间背景时的姿态，地面网格始终可见。
 
 #### 3. 评测标记与 JSON 导出
 
 [![评测标记浮层列出 1.4 秒、2.7 秒和 5.3 秒的标签、备注、跳转入口和导出 JSON 按钮](docs/assets/web_ui_bookmarks.png)](docs/assets/web_ui_bookmarks.png)
 
-在 S53 即将落座时暂停，按 `M` 或点击**标记**，在时间轴上添加菱形标记。打开**标记列表**，选择**高度偏差**、**接触检查**、**姿态抖动**或**待复核**等标签并填写备注。点击菱形标记或列表中的时间码，即可跳回对应帧。例如，点击图中 **2.7 秒**的标记，转到侧面检查髋部与椅面的位置关系。
+以 S53 落座回放为例，在机器人即将落座时暂停，按 `M` 或点击**标记**，在时间轴上添加菱形标记。打开**标记列表**，选择**高度偏差**、**接触检查**、**姿态抖动**或**待复核**等标签并填写备注。点击菱形标记或列表中的时间码，即可跳回对应帧。例如，点击图中 **2.7 秒**的标记，转到侧面检查髋部与椅面的位置关系。
 
 浏览器按轨道类型和文件名在本地保存标记。点击**导出 JSON**，即可下载 `<filename>.marks.json`，其中包含场景、轨道、时间（秒）、帧号、标签和备注。
 
 #### 4. 录制与回放
 
-[![深色主题下打开录制与回放，底部已切换到回放轨道，画面暂停在 3.8 秒](docs/assets/web_ui_record_replay.png)](docs/assets/web_ui_record_replay.png)
+[![录制与回放面板显示 Bend-20260727-155502.json.gz 的帧数统计与回放控制，底部回放轨道暂停在 20.5 秒](docs/assets/web_ui_record_replay_bend.png)](docs/assets/web_ui_record_replay_bend.png)
 
 确认人体追踪和机器人动作都有数据后，打开**录制与回放**，点击**开始录制**记录人机交互。点击**结束录制**，等待保存完成。
 
-选中 `Recording-<timestamp>.json.gz`，点击**打开回放**。底部时间轴自动切换到回放轨道，进度和倍速可独立调节。浅色和深色主题下均可用 **0.5×** 慢放，观察落座时双脚是否保持着地。点击**退出回放**，即可继续控制已加载的 S53 动作。
+在录制文件列表中选择已保存的 `.json.gz` 文件（如 `Bend-20260727-155502.json.gz` 或 `Recording-<timestamp>.json.gz`），点击**打开回放**。面板同步展示动作、网格与机器人帧数统计，底部时间轴自动切换到回放轨道，可用 **0.5× / 1× / 2×** 倍速和逐帧步进检查人机交互细节。点击**退出回放**，即可返回实时控制或离线动作模式。
 
 #### 快捷键
 
@@ -191,7 +214,7 @@ Web 端发送 S53 动作时，将世界位置 `[x, y, z]` 转换为 Unity 的 `[
 
 编辑输入框、使用下拉框或打开对话框时，工作台快捷键暂停响应。
 
-以上截图来自本地查看器，展示了重建场景中的 S53 动作播放与录制回放。
+以上截图来自本地查看器，展示了重建场景中的三屏视角回放、实时交互推理、评测标记与录制回放。
 
 - [项目主页](https://wwkiti.github.io/SymbioSim/)提供人机握手、搬箱和三维回放的完整演示视频。
 - [评估报告示例](modules/evaluation/README_ZH.md)展示了如何用 JSON 记录配准误差、阈值和改进建议。
