@@ -57,14 +57,18 @@ class PlaybackManager:
                 default=0.0,
             )
 
+        recording_id = payload.get("recording_id")
+        if not isinstance(recording_id, str) or not recording_id:
+            recording_id = path.name[:-len(".json.gz")]
         loaded = {
-            "recording_id": payload.get("recording_id", path.name[:-len(".json.gz")]),
+            "recording_id": recording_id,
             "filename": path.name,
             "schema_version": payload.get("schema_version"),
             "started_at": payload.get("started_at"),
             "duration_seconds": float(duration),
             "human_metadata": copy.deepcopy(payload.get("human_metadata") or {}),
             "axes": axes,
+            "robot_track": self._prepare_robot_track(recording_id, payload),
         }
         return self._activate_loaded(loaded)
 
@@ -167,17 +171,20 @@ class PlaybackManager:
         self._update_playback_diff(snapshot)
         return snapshot
 
-    def _seek_locked(self, position_seconds):
+    def _seek_locked(self, position_seconds, *, reset_clock=True):
         duration = self._loaded["duration_seconds"]
         position_seconds = max(0.0, min(position_seconds, duration))
         axes = self._loaded["axes"]
         action = self._frame_at_or_before(axes["human_action_frames"], position_seconds)
         mesh = self._frame_at_or_before(axes["human_mesh_frames"], position_seconds)
-        robot = self._frame_at_or_before(axes["robot_frames"], position_seconds)
+        robot_track = self._loaded["robot_track"]
+        robot = (robot_track.sample(position_seconds) if robot_track is not None
+                 else self._frame_at_or_before(axes["robot_frames"], position_seconds))
         self._position_seconds = position_seconds
-        self._base_position_seconds = position_seconds
-        if self._is_playing:
-            self._play_started_monotonic = time.monotonic()
+        if reset_clock:
+            self._base_position_seconds = position_seconds
+            if self._is_playing:
+                self._play_started_monotonic = time.monotonic()
         self._playback_state = {
             "human": self._build_human_state(action, mesh, self._loaded["human_metadata"]),
             "robot": self._build_robot_state(robot),
@@ -207,7 +214,8 @@ class PlaybackManager:
             self._play_started_monotonic = None
             self._seek_locked(duration)
             return
-        self._seek_locked(position)
+        # Keep FK sampling time from accumulating as playback drift on each poll.
+        self._seek_locked(position, reset_clock=False)
 
     def _require_playback_locked(self):
         if self._loaded is None:
@@ -237,18 +245,42 @@ class PlaybackManager:
         }
 
     @staticmethod
+    def _prepare_robot_track(recording_id, payload):
+        frames = payload["robot_frames"]
+        links = frames[0].get("links") if frames else None
+        if not links or payload.get("retargeting"):
+            return None
+        shoulder = links.get("zarm_l1_link")
+        legacy = ("waist_yaw_link" not in links and "base_link" in links
+                  and isinstance(shoulder, dict) and shoulder.get("parent") == "base_link")
+        # This first S53 export baked old wrist angles into the new axes.
+        early_wave = recording_id == "Wave-20260912-162432" and "waist_yaw_link" in links
+        if not legacy and not early_wave:
+            return None
+
+        from visualization.robot.recording_retarget import S53RecordingTrack
+        try:
+            return S53RecordingTrack(frames, recording_id, payload["human_mesh_frames"])
+        except (KeyError, TypeError, ValueError, IndexError, OSError) as exc:
+            raise RuntimeError(f"Could not retarget robot recording to S53: {exc}") from exc
+
+    @staticmethod
     def _build_robot_state(robot_frame):
         if robot_frame is None:
             return None
         root = copy.deepcopy(robot_frame.get("root"))
         links = PlaybackManager._normalize_robot_links(robot_frame.get("links"))
+        command = robot_frame.get("return_chr")
+        if not isinstance(command, list) or len(command) != 40:
+            command = None
         return {
-            "return_chr": None,
+            "return_chr": command,
             "root_pos": None if root is None else copy.deepcopy(root.get("position")),
             "root_quat_wxyz": None if root is None else copy.deepcopy(root.get("quaternion_wxyz")),
-            "dof": None,
+            "dof": None if command is None else command[13:],
             "source": "playback",
             "updated_at": time.time(),
+            "frame_time": robot_frame["time"],
             "root": root,
             "links": links,
             "model": None,
@@ -258,8 +290,8 @@ class PlaybackManager:
     def _normalize_robot_links(links):
         """Bridge link names from recordings made with the previous robot.
 
-        Recordings store already-exported link transforms rather than the raw
-        robot command.  S42/S43 and S53 share the leg and arm link names, but
+        Partial recordings may have too few transforms for retargeting.
+        S42/S43 and S53 share the leg and arm link names, but
         S53 adds a waist link and uses different fixed head link names.  Keep
         existing transforms untouched and fill only missing S53 names from
         their closest semantic equivalents in legacy recordings.
@@ -355,6 +387,10 @@ class PlaybackManager:
         for frame in frames:
             if not isinstance(frame, dict):
                 raise RuntimeError(f"Recording contains an invalid frame in '{key}'.")
+            if key == "robot_frames" and any(
+                frame.get(k) is not None and not isinstance(frame[k], dict) for k in ("root", "links")
+            ):
+                raise RuntimeError("Recording contains an invalid robot pose.")
             frame_time = frame.get("time")
             if not isinstance(frame_time, (int, float)) or isinstance(frame_time, bool) or not math.isfinite(frame_time) or frame_time < previous_time:
                 raise RuntimeError(f"Recording has non-monotonic or invalid timestamps in '{key}'.")

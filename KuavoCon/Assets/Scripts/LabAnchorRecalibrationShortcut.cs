@@ -39,6 +39,7 @@ public sealed class LabAnchorRecalibrationShortcut : MonoBehaviour
         // the main scene while its alignment query is still running.
         if (heldFor < HoldSeconds || triggered || LabAnchorAlignment.AnchorQueryInProgress) return;
         triggered = true;
+        FindObjectOfType<LabAnchorAlignment>()?.BeginRecalibration();
         SceneManager.LoadScene(LabAnchorStartup.CalibrationSceneName);
     }
 }

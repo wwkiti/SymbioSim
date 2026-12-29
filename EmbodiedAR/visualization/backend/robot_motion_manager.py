@@ -14,6 +14,9 @@ class RobotMotionManager:
     def __init__(self, transport=None):
         self._lock = threading.Lock()
         self._transport = transport
+        self._clear_locked()
+
+    def _clear_locked(self):
         self._filename = None
         self._commands = []
         self._frames = []
@@ -58,6 +61,13 @@ class RobotMotionManager:
             self._published_index = self._last_sent_index = None
             self._vr_enabled = False
             self._vr_status = "prepared"
+            return self._status_locked()
+
+    def unload(self):
+        """Release the file and VR token without transmitting a reset pose."""
+        with self._lock:
+            self._cancel_transmission_locked()
+            self._clear_locked()
             return self._status_locked()
 
     def play(self):

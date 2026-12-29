@@ -2,7 +2,7 @@ import { memo, useEffect, useEffectEvent, useId, useRef, useState, type ReactNod
 import { Badge, Button, IconButton, Kbd, Popover, Separator } from '@radix-ui/themes';
 import {
   Activity, AlertCircle, ArrowLeftRight, BookmarkPlus, Bot, Box, Camera, ChevronDown,
-  Route, Info, ListVideo, ListChecks, Maximize, Minimize, Settings2, UserRound, Video, X,
+  Route, Info, LayoutPanelLeft, ListVideo, ListChecks, Maximize, Minimize, Settings2, UserRound, Video, X,
 } from 'lucide-react';
 import { SymbioSimMark } from './symbiosim-mark';
 import { Evaluation, useMarks } from './evaluation';
@@ -10,6 +10,7 @@ import { Scrubber, Transport } from './timeline';
 import { step, useTrack } from '../track';
 import { blocksShortcut, publish, usePresentation } from '../presentation';
 import './viewer-overlay.css';
+import '../../multi-view.css';
 
 type View = ReturnType<typeof usePresentation>;
 
@@ -92,6 +93,10 @@ function Telemetry({ view, filename, theme, hide }: HeaderProps) {
       {cameras.map(([id, label, Icon]) => <Button variant="ghost" key={id} aria-label={label} title={label + '视角'}
         aria-pressed={view.camera === id} disabled={view.disabledCameras.includes(id)}
         onClick={() => document.getElementById(id)?.click()}><Icon /><span>{label}</span></Button>)}
+      <Button id="multi-view-toggle" variant="ghost" aria-label="三屏" title="三屏同显"
+        disabled data-disabled={undefined} aria-pressed="false" aria-controls="camera-previews">
+        <LayoutPanelLeft /><span>三屏</span>
+      </Button>
     </nav>
     <Separator orientation="vertical" />
     <IconButton variant="ghost" className="tool" title="纯净视图 (H)" aria-label="纯净视图" onClick={hide}><Maximize /></IconButton>
@@ -154,7 +159,7 @@ export function ViewerOverlay({ theme }: { theme: ReactNode }) {
   } as const;
 
   return <main className="workspace" data-pure={pure}>
-    <Telemetry view={view} filename={track?.filename} theme={theme} hide={togglePure} />
+    <Telemetry view={view} filename={track?.filename || (view.status.startsWith('实时推理 · ') ? view.status : undefined)} theme={theme} hide={togglePure} />
     {pure && <Button variant="surface" className="glass restore" title="恢复工作台 (H)" aria-label="恢复工作台" onClick={togglePure}>
       <Minimize /><Kbd size="1">H</Kbd>
     </Button>}

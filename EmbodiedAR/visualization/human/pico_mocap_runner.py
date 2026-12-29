@@ -83,7 +83,7 @@ def run_pico_mocap(
                 extrinsic = _load_extrinsic(frame.tracking_space_epoch)
             try:
                 smpl_frame = adapter.convert(frame, extrinsic)
-            except RuntimeError:
+            except (ValueError, RuntimeError):
                 extrinsic = None
                 continue
 

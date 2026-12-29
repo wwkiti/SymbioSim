@@ -11,6 +11,8 @@ from smplx.utils import ModelOutput, SMPLOutput
 from smplx.lbs import vertices2joints
 
 VIBE_DATA_DIR = 'smpl/data/vibe_data'
+if not osp.isdir(VIBE_DATA_DIR):
+    VIBE_DATA_DIR = osp.join(osp.dirname(osp.abspath(__file__)), 'data', 'vibe_data')
 
 # Map joints to SMPL joints
 JOINT_MAP = {

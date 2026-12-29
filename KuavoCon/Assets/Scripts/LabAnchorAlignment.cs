@@ -5,8 +5,13 @@ using Unity.XR.PXR;
 using UnityEngine;
 using UnityEngine.XR;
 
-// The anchor pose is reported in tracking space. Its inverse maps tracked
-// objects into the lab frame and is also the XR Origin's world pose.
+public enum LabAlignmentState
+{
+    WaitingForTracking, WaitingForFloor, QueryingAnchor, Aligned, Lost, InvalidHandle, Failed, Recalibrating
+}
+
+// The inverse of the tracking-space anchor is both the XR Origin world pose
+// and the transform used by the body streamer.
 [DefaultExecutionOrder(-1000)]
 public sealed class LabAnchorAlignment : MonoBehaviour
 {
@@ -14,14 +19,50 @@ public sealed class LabAnchorAlignment : MonoBehaviour
     private ulong anchorHandle;
     private float nextLocate;
     private bool trackingReady;
+    private int queryGeneration;
+    private bool paused;
+    private bool recalibrating;
     public static bool AnchorQueryInProgress { get; private set; }
-    private bool shuttingDown;
+    public LabAlignmentState AlignmentState { get; private set; } = LabAlignmentState.WaitingForTracking;
+    public string LastError { get; private set; } = "";
+    public float LastSuccessfulLocateTime { get; private set; } = -1f;
+    public event Action<LabAlignmentState> StateChanged;
+
+    private void SetState(LabAlignmentState state, string error = "")
+    {
+        LastError = error;
+        bool changed = state != AlignmentState;
+        AlignmentState = state;
+        if (state != LabAlignmentState.Aligned) LabTrackingSpace.Invalidate();
+        if (changed) StateChanged?.Invoke(state);
+    }
 
     private void OnEnable()
     {
-        shuttingDown = false;
-        LabTrackingSpace.Invalidate();
+        LabTrackingSpace.Invalidated += OnSpaceInvalidated;
+        recalibrating = false;
+        ResetTracking();
         RefreshSubsystems();
+    }
+
+    // The body subsystem can detect an origin mode change before the XR callback.
+    private void OnSpaceInvalidated()
+    {
+        if (AlignmentState == LabAlignmentState.Aligned) ResetTracking();
+    }
+
+    private void ResetTracking()
+    {
+        ++queryGeneration;
+        trackingReady = false;
+        nextLocate = 0;
+        SetState(recalibrating ? LabAlignmentState.Recalibrating : LabAlignmentState.WaitingForTracking);
+    }
+
+    public void BeginRecalibration()
+    {
+        recalibrating = true;
+        ResetTracking();
     }
 
     private void RefreshSubsystems()
@@ -36,14 +77,18 @@ public sealed class LabAnchorAlignment : MonoBehaviour
         }
     }
 
-    private void OnTrackingOriginUpdated(XRInputSubsystem subsystem)
+    private void OnTrackingOriginUpdated(XRInputSubsystem subsystem) => ResetTracking();
+
+    private void OnApplicationPause(bool pause)
     {
-        LabTrackingSpace.Invalidate();
-        nextLocate = 0;
+        if (paused == pause) return;
+        paused = pause;
+        ResetTracking();
     }
 
     private void Update()
     {
+        if (paused || recalibrating) return;
         if (!subsystems.Exists(s => s != null && s.running)) RefreshSubsystems();
         var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
         bool headTracked = head.isValid && head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && tracked;
@@ -51,8 +96,9 @@ public sealed class LabAnchorAlignment : MonoBehaviour
             (s.GetTrackingOriginMode() & TrackingOriginModeFlags.Floor) != 0);
         if (!headTracked || !floorTracked)
         {
+            if (trackingReady) ++queryGeneration;
             trackingReady = false;
-            LabTrackingSpace.Invalidate();
+            SetState(!headTracked ? LabAlignmentState.WaitingForTracking : LabAlignmentState.WaitingForFloor);
             return;
         }
         if (!trackingReady)
@@ -65,7 +111,6 @@ public sealed class LabAnchorAlignment : MonoBehaviour
         RefreshSubsystems();
         if (anchorHandle == 0)
         {
-            LabTrackingSpace.Invalidate();
             if (!AnchorQueryInProgress) FindAnchor();
             return;
         }
@@ -73,58 +118,72 @@ public sealed class LabAnchorAlignment : MonoBehaviour
         var result = PXR_MixedReality.LocateAnchor(anchorHandle, out var position, out var rotation);
         if (result != PxrResult.SUCCESS || !ValidPose(position, rotation))
         {
-            LabTrackingSpace.Invalidate();
             if (result == PxrResult.ERROR_HANDLE_INVALID)
             {
+                SetState(LabAlignmentState.InvalidHandle, result.ToString());
                 PXR_MixedReality.DestroyAnchor(anchorHandle);
                 anchorHandle = 0;
             }
+            else SetState(LabAlignmentState.Lost, result == PxrResult.SUCCESS ? "Invalid anchor pose" : result.ToString());
             return;
         }
 
-        Quaternion inverse = Quaternion.Inverse(rotation);
+        Quaternion inverse = Quaternion.Inverse(rotation.normalized);
         Vector3 translation = -(inverse * position);
         transform.SetPositionAndRotation(translation, inverse);
         LabTrackingSpace.SetTrackingToLab(new Pose(translation, inverse));
+        LastSuccessfulLocateTime = Time.unscaledTime;
+        SetState(LabAlignmentState.Aligned);
     }
 
     private static bool ValidPose(Vector3 position, Quaternion rotation)
     {
-        return IsFinite(position.x) && IsFinite(position.y) && IsFinite(position.z) &&
-               IsFinite(rotation.x) && IsFinite(rotation.y) && IsFinite(rotation.z) && IsFinite(rotation.w) &&
-               rotation.x * rotation.x + rotation.y * rotation.y + rotation.z * rotation.z + rotation.w * rotation.w > 0.5f;
+        float norm = Quaternion.Dot(rotation, rotation);
+        return !float.IsInfinity(position.sqrMagnitude) && !float.IsNaN(position.sqrMagnitude) &&
+               norm > 0.5f && !float.IsInfinity(norm);
     }
-
-    private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
     private async void FindAnchor()
     {
-        if (!Guid.TryParse(PlayerPrefs.GetString(LabAnchorStartup.AnchorUuidKey, string.Empty), out var uuid)) return;
+        if (!Guid.TryParse(PlayerPrefs.GetString(LabAnchorStartup.AnchorUuidKey, ""), out var uuid))
+        {
+            SetState(LabAlignmentState.Failed, "Invalid anchor UUID");
+            return;
+        }
+        int generation = ++queryGeneration;
         AnchorQueryInProgress = true;
+        SetState(LabAlignmentState.QueryingAnchor);
         try
         {
             var query = await PXR_MixedReality.QuerySpatialAnchorAsync(new[] { uuid });
-            if (query.anchorHandleList == null) return;
-            foreach (ulong handle in query.anchorHandleList)
+            bool current = this != null && isActiveAndEnabled && generation == queryGeneration;
+            if (query.anchorHandleList != null)
             {
-                if (!shuttingDown && query.result == PxrResult.SUCCESS && anchorHandle == 0 &&
-                    PXR_MixedReality.GetAnchorUuid(handle, out var found) == PxrResult.SUCCESS && found == uuid)
-                    anchorHandle = handle;
-                else
-                    PXR_MixedReality.DestroyAnchor(handle);
+                foreach (ulong handle in query.anchorHandleList)
+                {
+                    if (current && query.result == PxrResult.SUCCESS && anchorHandle == 0 &&
+                        PXR_MixedReality.GetAnchorUuid(handle, out var found) == PxrResult.SUCCESS && found == uuid)
+                        anchorHandle = handle;
+                    else
+                        PXR_MixedReality.DestroyAnchor(handle);
+                }
             }
+            if (!current) return;
+            if (anchorHandle == 0) SetState(LabAlignmentState.Failed, "Anchor not found: " + query.result);
+            else nextLocate = 0;
         }
         catch (Exception e)
         {
-            Debug.LogWarning("[LabAnchorAlignment] Anchor query failed: " + e.Message);
+            if (this != null && generation == queryGeneration) SetState(LabAlignmentState.Failed, e.Message);
         }
+        // Keep the SDK's single query slot until even an obsolete query has drained.
         finally { AnchorQueryInProgress = false; }
     }
 
     private void OnDisable()
     {
-        shuttingDown = true;
-        LabTrackingSpace.Invalidate();
+        LabTrackingSpace.Invalidated -= OnSpaceInvalidated;
+        ResetTracking();
         foreach (var subsystem in subsystems)
             if (subsystem != null) subsystem.trackingOriginUpdated -= OnTrackingOriginUpdated;
         subsystems.Clear();

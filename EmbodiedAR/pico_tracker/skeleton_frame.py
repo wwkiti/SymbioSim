@@ -40,7 +40,10 @@ class PicoSkeletonFrame:
 
         by_role = {}
         for joint in joints:
-            role = int(joint["role"])
+            try:
+                role = int(joint["role"])
+            except (KeyError, TypeError, OverflowError) as exc:
+                raise ValueError("invalid joint role") from exc
             if role < 0 or role >= JOINT_COUNT:
                 raise ValueError(f"unsupported joint role: {role}")
             if role in by_role:
@@ -50,9 +53,17 @@ class PicoSkeletonFrame:
             missing = sorted(set(range(JOINT_COUNT)) - set(by_role))
             raise ValueError(f"incomplete skeleton; missing roles={missing}")
 
-        positions = np.asarray([by_role[role]["position"] for role in range(JOINT_COUNT)], dtype=np.float32)
-        rotations = np.asarray([by_role[role]["rotation"] for role in range(JOINT_COUNT)], dtype=np.float32)
-        actions = np.asarray([by_role[role]["action"] for role in range(JOINT_COUNT)], dtype=np.int32)
+        def vector(value, keys):
+            # Unity JsonUtility emits named fields, binary PBS3 emits arrays.
+            return [value[k] for k in keys] if isinstance(value, dict) else value
+
+        ordered = [by_role[role] for role in range(JOINT_COUNT)]
+        try:
+            positions = np.asarray([vector(j["position"], "xyz") for j in ordered], dtype=np.float32)
+            rotations = np.asarray([vector(j["rotation"], "xyzw") for j in ordered], dtype=np.float32)
+            actions = np.asarray([j["action"] for j in ordered], dtype=np.int32)
+        except (KeyError, TypeError, OverflowError) as exc:
+            raise ValueError("invalid joint data") from exc
         if positions.shape != (JOINT_COUNT, 3) or rotations.shape != (JOINT_COUNT, 4):
             raise ValueError("invalid joint position or rotation shape")
         if not np.isfinite(positions).all() or not np.isfinite(rotations).all():

@@ -1,373 +1,335 @@
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
-public class RobotController : MonoBehaviour
+public enum RobotDataState { Idle, WaitingFirstFrame, Receiving, Stalled, Holding, InvalidFrame }
+
+[RequireComponent(typeof(S53PoseDriver)), DisallowMultipleComponent]
+public sealed class RobotController : MonoBehaviour
 {
-    private const string DefaultHost = "192.168.1.100";
-    private const int DefaultPort = 10086;
-    private const int ReadBufferSize = 4096;
-
-    [Header("Robot TCP service")]
-    [SerializeField] public string host = DefaultHost;
-    [SerializeField] public int port = DefaultPort;
+    private const string DefaultHost = "192.168.31.230";
+    private const int MaxLineBytes = 64 * 1024;
+    public string host = DefaultHost;
+    public int port = 10086;
     [SerializeField] private float connectTimeoutSeconds = 5f;
     [SerializeField] private float reconnectDelaySeconds = 1f;
     [SerializeField] private bool autoReconnect = true;
+    [SerializeField, Min(.1f)] private float holdSeconds = .5f;
+    [SerializeField, Min(.5f)] private float stallSeconds = 2f;
+    [SerializeField] private EmbodiedARClient web;
 
-    private TcpClient client;
-    private NetworkStream stream;
-    private readonly object connectionLock = new object();
-    private Thread messageGettingThread;
-    private bool networkStarted;
-    private volatile bool isRunning;
+    private S53PoseDriver driver;
+    private Connection current;
+    private bool paused;
+    private double rateStart;
+    private int applied, previousReceived;
+    private double lastAppliedTime = -1;
 
-    private string latestS53Message;
-    private readonly ConcurrentQueue<string> statusMessages = new ConcurrentQueue<string>();
+    public RobotDataState DataState { get; private set; }
+    public bool IsTcpConnected => current != null && current.Connected;
+    public double LastValidFrameTime { get; private set; } = -1;
+    public int LastAppliedFrameIndex { get; private set; } = -1;
+    public float ReceivedFramesPerSecond { get; private set; }
+    public float AppliedFramesPerSecond { get; private set; }
+    public int InvalidFrameCount { get; private set; }
+    public string LastError => driver != null && driver.ModelError != null ? driver.ModelError : current?.Error ?? "";
+    public bool ModelReady => driver != null && driver.ModelReady;
 
-    private ArticulationBody[] joints;
-    private ArticulationBody rootbody;
+    private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
-    /// <summary>
-    /// Starts the TCP client when the robot is enabled.
-    /// </summary>
+    // One isolated mailbox per connection generation. A retired thread has no
+    // reference to the controller or the replacement generation's state.
+    private sealed class Connection
+    {
+        internal readonly string Host;
+        internal readonly int Port;
+        internal readonly TimeSpan Timeout;
+        internal readonly int DelayMs;
+        internal readonly bool Reconnect;
+        internal volatile bool Stopped, Finished, Connected;
+        internal volatile string Error = "";
+        internal TcpClient Socket;
+        internal Frame Latest;
+        internal int Valid, Invalid;
+        internal double ConnectedAt, LastValid = -1, LastInvalid = -1;
+
+        internal Connection(string host, int port, float timeout, float delay, bool reconnect)
+        {
+            Host = host;
+            Port = port;
+            Timeout = TimeSpan.FromSeconds(Math.Max(1, timeout));
+            DelayMs = (int)Math.Max(100, delay * 1000);
+            Reconnect = reconnect;
+        }
+    }
+
+    private sealed class Frame
+    {
+        public int Index;
+        public Vector3 Position;
+        public Quaternion Rotation;
+        public float[] Angles;
+        public long Received;
+    }
+
+    public void ConfigureEndpoint(string ip, int tcpPort)
+    {
+        if (!KuavoNetworkSettings.ValidIp(ip) || !KuavoNetworkSettings.ValidPort(tcpPort))
+            throw new ArgumentException("Invalid TCP endpoint.");
+        if (host == ip && port == tcpPort) return;
+        host = ip;
+        port = tcpPort;
+        if (current != null) RestartConnection();
+    }
+
+    private void Awake() => driver = GetComponent<S53PoseDriver>();
+    private void OnEnable() => BeginConnection();
+    private void OnDisable() => StopConnection();
+    private void OnDestroy() => StopConnection();
+
+    private void OnApplicationPause(bool pause)
+    {
+        paused = pause;
+        if (pause) StopConnection();
+        else BeginConnection();
+    }
+
     public void BeginConnection()
     {
-        if (networkStarted)
-            return;
-
-        networkStarted = true;
-        isRunning = true;
-        messageGettingThread = new Thread(ReceiveDataLoop)
+        if (paused || !isActiveAndEnabled || (current != null && !current.Finished)) return;
+        if (!KuavoNetworkSettings.ValidIp(host) || !KuavoNetworkSettings.ValidPort(port))
+            throw new ArgumentException("Invalid TCP endpoint.");
+        var connection = new Connection(host, port, connectTimeoutSeconds, reconnectDelaySeconds, autoReconnect);
+        current = connection;
+        rateStart = Now;
+        previousReceived = applied = 0;
+        new Thread(() => ReceiveDataLoop(connection))
         {
             IsBackground = true,
             Name = "RobotController.TcpClient"
-        };
-        messageGettingThread.Start();
+        }.Start();
     }
 
-    private void OnEnable()
+    public void StopConnection()
     {
+        var old = current;
+        current = null;
+        if (old != null)
+        {
+            TcpClient socket;
+            lock (old)
+            {
+                old.Stopped = true;
+                old.Latest = null;
+                socket = old.Socket;
+                Monitor.PulseAll(old);
+            }
+            socket?.Close(); // Also interrupts a blocking Read or a pending connect.
+        }
+        if (driver != null) driver.HoldNetwork();
+        DataState = RobotDataState.Idle;
+        LastValidFrameTime = lastAppliedTime = -1;
+        LastAppliedFrameIndex = -1;
+        InvalidFrameCount = 0;
+        ReceivedFramesPerSecond = AppliedFramesPerSecond = 0;
+    }
+
+    public void RestartConnection()
+    {
+        StopConnection();
         BeginConnection();
     }
 
-    private void Start()
+    private static void ReceiveDataLoop(Connection connection)
     {
-        BeginConnection();
-
         try
         {
-            InitializeS53Model();
-        }
-        catch (Exception e)
-        {
-            // The TCP client has already started. Keep the connection alive and
-            // expose the model-side error instead of silently losing the request.
-            PublishStatus("机器人模型初始化失败: " + e.Message, true);
-        }
-    }
-
-    private void InitializeS53Model()
-    {
-        var byName = new Dictionary<string, ArticulationBody>(StringComparer.Ordinal);
-        foreach (ArticulationBody body in GetComponentsInChildren<ArticulationBody>())
-        {
-            if (body.isRoot) rootbody = body;
-            if (body.dofCount == 1) byName.Add(body.name, body);
-            body.useGravity = false;
-            body.jointFriction = 0;
-        }
-        var mappedJoints = new ArticulationBody[S53JsonMotionPlayer.JointNames.Length];
-        for (int i = 0; i < mappedJoints.Length; i++)
-        {
-            string linkName = S53JsonMotionPlayer.JointNames[i].Replace("_joint", "_link");
-            if (!byName.TryGetValue(linkName, out mappedJoints[i]))
-                throw new InvalidOperationException("S53 模型缺少可驱动关节：" + linkName);
-        }
-        if (rootbody == null || !rootbody.isRoot)
-            throw new InvalidOperationException("S53 模型缺少底座。");
-        foreach (Collider collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
-        rootbody.immovable = true;
-        joints = mappedJoints;
-        Time.fixedDeltaTime = 1.0f / 50.0f;
-    }
-
-    private void Update()
-    {
-        while (statusMessages.TryDequeue(out string status))
-            Debug.Log(status);
-    }
-
-    private void ReceiveDataLoop()
-    {
-        while (isRunning)
-        {
-            TcpClient localClient = null;
-            NetworkStream localStream = null;
-
-            try
+            while (!connection.Stopped)
             {
-                ValidateEndpoint();
-                string endpoint = host.Trim() + ":" + port;
-                PublishStatus("正在连接 TCP " + endpoint + " ...");
-
-                localClient = new TcpClient();
-                localClient.NoDelay = true;
-
-                Task connectTask = localClient.ConnectAsync(host.Trim(), port);
-                TimeSpan timeout = TimeSpan.FromSeconds(Math.Max(1.0, connectTimeoutSeconds));
-                if (!connectTask.Wait(timeout))
+                try
                 {
-                    CloseConnection(localClient, null);
-                    localClient = null;
-                    throw new TimeoutException("连接超时（" + timeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) + " 秒）");
+                    using (var client = new TcpClient { NoDelay = true })
+                    {
+                        lock (connection)
+                        {
+                            if (connection.Stopped) return;
+                            connection.Socket = client;
+                        }
+                        if (!client.ConnectAsync(connection.Host, connection.Port).Wait(connection.Timeout))
+                            throw new TimeoutException("TCP 连接超时");
+                        lock (connection)
+                        {
+                            if (connection.Stopped) return;
+                            connection.ConnectedAt = Now;
+                            connection.LastValid = connection.LastInvalid = -1;
+                            connection.Error = "";
+                            connection.Connected = true;
+                        }
+                        ReadMessages(connection, client.GetStream());
+                        connection.Error = "TCP 已断开";
+                    }
                 }
-
-                if (connectTask.IsFaulted)
-                    throw connectTask.Exception == null
-                        ? new SocketException((int)SocketError.ConnectionRefused)
-                        : connectTask.Exception.GetBaseException();
-
-                if (!isRunning)
-                    break;
-
-                localStream = localClient.GetStream();
-                // The server may spend several seconds preparing the first
-                // inference frame. A short receive timeout would make Unity
-                // close an otherwise healthy connection and cause BrokenPipe
-                // on the server when it sends that first frame.
-                SetActiveConnection(localClient, localStream);
-                PublishStatus("TCP 已连接: " + endpoint);
-
-                ReadMessages(localStream);
-
-                if (isRunning)
-                    PublishStatus("TCP 连接已断开，准备重连。", true);
+                catch (Exception e) { connection.Error = e.GetBaseException().Message; }
+                finally
+                {
+                    lock (connection)
+                    {
+                        connection.Connected = false;
+                        connection.Socket = null;
+                        connection.Latest = null;
+                    }
+                }
+                if (!connection.Reconnect) break;
+                lock (connection)
+                    if (!connection.Stopped) Monitor.Wait(connection, connection.DelayMs);
             }
-            catch (Exception e)
-            {
-                if (isRunning)
-                    PublishStatus("TCP 连接失败 " + host + ":" + port + "：" + GetExceptionMessage(e), true);
-            }
-            finally
-            {
-                ClearActiveConnection(localClient, localStream);
-                CloseConnection(localClient, localStream);
-            }
-
-            if (!isRunning || !autoReconnect)
-                break;
-
-            WaitBeforeReconnect();
         }
+        finally { connection.Finished = true; }
     }
 
-    private void ValidateEndpoint()
+    private static void ReadMessages(Connection connection, NetworkStream stream)
     {
-        if (string.IsNullOrWhiteSpace(host))
-            throw new ArgumentException("服务器 IP 为空。", nameof(host));
-        if (port < 1 || port > 65535)
-            throw new ArgumentOutOfRangeException(nameof(port), port, "端口必须在 1~65535 范围内。 ");
-    }
-
-    private void ReadMessages(NetworkStream localStream)
-    {
-        byte[] buffer = new byte[ReadBufferSize];
-        StringBuilder pending = new StringBuilder();
-
-        while (isRunning)
+        // Model warm-up and VR-off periods may be silent indefinitely.
+        var buffer = new byte[4096];
+        var line = new byte[MaxLineBytes];
+        var utf8 = new UTF8Encoding(false, true);
+        int length = 0;
+        bool discard = false;
+        while (!connection.Stopped)
         {
-            int bytesRead;
-            try
+            int count = stream.Read(buffer, 0, buffer.Length);
+            if (count == 0) return;
+            for (int i = 0; i < count && !connection.Stopped; i++)
             {
-                // Read() is used directly. DataAvailable is only a snapshot and
-                // can race with the remote sender, causing needless polling.
-                bytesRead = localStream.Read(buffer, 0, buffer.Length);
-            }
-            catch (IOException e)
-            {
-                if (!isRunning)
-                    return;
-
-                SocketException socketException = e.InnerException as SocketException;
-                if (socketException != null && socketException.SocketErrorCode == SocketError.TimedOut)
+                if (buffer[i] != (byte)'\n')
+                {
+                    if (discard) continue;
+                    if (length == line.Length)
+                    {
+                        discard = true;
+                        Invalid(connection, "JSONL 超过 64 KiB");
+                    }
+                    else line[length++] = buffer[i];
                     continue;
-                throw;
-            }
-
-            if (bytesRead <= 0)
-                return;
-
-            pending.Append(Encoding.UTF8.GetString(buffer, 0, bytesRead));
-            while (TryExtractMessage(pending, out string message))
-            {
-                if (message.Length == 0)
-                    continue;
-
-                Interlocked.Exchange(ref latestS53Message, message);
-            }
-        }
-    }
-
-    private static bool TryExtractMessage(StringBuilder pending, out string message)
-    {
-        message = null;
-        if (pending.Length == 0)
-            return false;
-
-        string content = pending.ToString();
-        int newlineIndex = content.IndexOf('\n');
-        if (newlineIndex < 0) return false;
-        int endIndex = newlineIndex + 1;
-
-        message = content.Substring(0, endIndex).Trim();
-        pending.Remove(0, endIndex);
-        return true;
-    }
-
-    private void SetActiveConnection(TcpClient activeClient, NetworkStream activeStream)
-    {
-        lock (connectionLock)
-        {
-            client = activeClient;
-            stream = activeStream;
-            Interlocked.Exchange(ref latestS53Message, null);
-        }
-    }
-
-    private void ClearActiveConnection(TcpClient activeClient, NetworkStream activeStream)
-    {
-        lock (connectionLock)
-        {
-            if (ReferenceEquals(client, activeClient))
-            {
-                client = null;
-                stream = null;
+                }
+                if (!discard && length != 0)
+                {
+                    try
+                    {
+                        long received = Stopwatch.GetTimestamp();
+                        var frame = Parse(utf8.GetString(line, 0, length));
+                        frame.Received = received;
+                        lock (connection)
+                        {
+                            if (connection.Stopped) return;
+                            connection.Latest = frame;
+                            connection.Valid++;
+                            connection.LastValid = received / (double)Stopwatch.Frequency;
+                            connection.Error = "";
+                        }
+                    }
+                    catch (Exception e) { Invalid(connection, e.Message); }
+                }
+                discard = false;
+                length = 0;
             }
         }
     }
 
-    private void CloseActiveConnection()
+    private static void Invalid(Connection connection, string error)
     {
-        TcpClient activeClient;
-        NetworkStream activeStream;
-        lock (connectionLock)
+        lock (connection)
         {
-            activeClient = client;
-            activeStream = stream;
-            client = null;
-            stream = null;
-        }
-
-        CloseConnection(activeClient, activeStream);
-    }
-
-    private static void CloseConnection(TcpClient tcpClient, NetworkStream networkStream)
-    {
-        try { networkStream?.Close(); } catch { }
-        try { tcpClient?.Close(); } catch { }
-    }
-
-    private void WaitBeforeReconnect()
-    {
-        int remainingMilliseconds = (int)Math.Max(100.0, reconnectDelaySeconds * 1000.0);
-        while (isRunning && remainingMilliseconds > 0)
-        {
-            int sleepMilliseconds = Math.Min(remainingMilliseconds, 100);
-            Thread.Sleep(sleepMilliseconds);
-            remainingMilliseconds -= sleepMilliseconds;
+            connection.Error = error;
+            connection.Invalid++;
+            connection.LastInvalid = Now;
         }
     }
 
-    private static string GetExceptionMessage(Exception exception)
+    private static float[] Values(JToken token, int count)
     {
-        Exception current = exception;
-        while (current.InnerException != null)
-            current = current.InnerException;
-        return current.Message;
+        if (!(token is JArray array) || array.Count != count) throw new FormatException("S53 数组长度错误");
+        var result = new float[count];
+        for (int i = 0; i < count; i++)
+        {
+            if (array[i].Type != JTokenType.Float && array[i].Type != JTokenType.Integer)
+                throw new FormatException("S53 数组必须为数值");
+            result[i] = (float)array[i];
+        }
+        return result;
     }
 
-    private void PublishStatus(string message, bool isError = false)
+    // s53-unity-jsonl-v1 already contains the absolute Unity world pose.
+    private static Frame Parse(string line)
     {
-        statusMessages.Enqueue((isError ? "[错误] " : "") + message);
+        var data = JObject.Parse(line, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+        if (data.Count != 4 || data["frame_index"]?.Type != JTokenType.Integer || (int)data["frame_index"] < 0)
+            throw new FormatException("S53 协议字段或帧号错误");
+        var p = Values(data["root_position_unity"], 3);
+        var q = Values(data["root_rotation_unity_xyzw"], 4);
+        var frame = new Frame
+        {
+            Index = (int)data["frame_index"],
+            Position = new Vector3(p[0], p[1], p[2]),
+            Rotation = new Quaternion(q[0], q[1], q[2], q[3]),
+            Angles = Values(data["joint_angles_rad"], S53PoseDriver.JointNames.Length)
+        };
+        if (!S53PoseDriver.ValidPose(frame.Position, frame.Rotation, frame.Angles))
+            throw new FormatException("S53 含无效位姿");
+        return frame;
     }
 
     private void FixedUpdate()
     {
-        if (joints == null || rootbody == null) return;
-        string latest = Interlocked.Exchange(ref latestS53Message, null);
-        if (latest == null) return;
-        try { ApplyS53Message(latest); }
-        catch (Exception e) { PublishStatus("机器人数据解析失败: " + e.Message, true); }
-    }
-
-    [Serializable]
-    private sealed class S53Frame
-    {
-        public int? frame_index;
-        public float[] root_position_unity;
-        public float[] root_rotation_unity_xyzw;
-        public float[] joint_angles_rad;
-    }
-
-    private static void ValidateS53Values(float[] values, int length, string name)
-    {
-        if (values == null || values.Length != length)
-            throw new FormatException(name + " 长度必须为 " + length);
-        foreach (float value in values)
-            if (float.IsNaN(value) || float.IsInfinity(value))
-                throw new FormatException(name + " 包含无效数值");
-    }
-
-    private void ApplyS53Message(string message)
-    {
-        S53Frame frame = JsonConvert.DeserializeObject<S53Frame>(message);
-        if (frame == null || !frame.frame_index.HasValue || frame.frame_index.Value < 0)
-            throw new FormatException("frame_index 必须是非负整数");
-        ValidateS53Values(frame.root_position_unity, 3, "root_position_unity");
-        ValidateS53Values(frame.root_rotation_unity_xyzw, 4, "root_rotation_unity_xyzw");
-        ValidateS53Values(frame.joint_angles_rad, joints.Length, "joint_angles_rad");
-        float[] q = frame.root_rotation_unity_xyzw;
-        Quaternion rotation = new Quaternion(q[0], q[1], q[2], q[3]);
-        float norm = Mathf.Sqrt(Quaternion.Dot(rotation, rotation));
-        if (norm < 0.000001f || float.IsInfinity(norm))
-            throw new FormatException("底座四元数无效");
-        rotation = new Quaternion(q[0] / norm, q[1] / norm, q[2] / norm, q[3] / norm);
-
-        for (int i = 0; i < joints.Length; i++)
+        Connection connection = current;
+        if (connection == null) return;
+        Frame frame;
+        double connectedAt, invalidAt;
+        int received;
+        bool connected;
+        lock (connection)
         {
-            float angle = frame.joint_angles_rad[i];
-            ArticulationDrive drive = joints[i].xDrive;
-            drive.target = angle * Mathf.Rad2Deg;
-            drive.targetVelocity = 0;
-            joints[i].xDrive = drive;
-            joints[i].jointPosition = new ArticulationReducedSpace(angle);
-            joints[i].jointVelocity = new ArticulationReducedSpace(0);
+            // Leave the newest sample in the single-slot mailbox during startup.
+            // The normal age and tracking-space checks still apply on delivery.
+            frame = driver.ModelReady && driver.AlignmentReady ? connection.Latest : null;
+            if (frame != null || driver.LocalMode) connection.Latest = null;
+            connected = connection.Connected;
+            connectedAt = connection.ConnectedAt;
+            invalidAt = connection.LastInvalid;
+            LastValidFrameTime = connection.LastValid;
+            InvalidFrameCount = connection.Invalid;
+            received = connection.Valid;
         }
-        float[] p = frame.root_position_unity;
-        rootbody.TeleportRoot(new Vector3(p[0], p[1], p[2]), rotation);
-        rootbody.velocity = Vector3.zero;
-        rootbody.angularVelocity = Vector3.zero;
-    }
-
-    private void OnDestroy()
-    {
-        isRunning = false;
-        CloseActiveConnection();
-
-        if (messageGettingThread != null && messageGettingThread != Thread.CurrentThread)
+        double now = Now;
+        if (now - rateStart >= 1)
         {
-            messageGettingThread.Join(1000);
-            messageGettingThread = null;
+            ReceivedFramesPerSecond = (float)((received - previousReceived) / (now - rateStart));
+            AppliedFramesPerSecond = (float)(applied / (now - rateStart));
+            rateStart = now;
+            previousReceived = received;
+            applied = 0;
+        }
+        double age = now - (LastValidFrameTime < 0 ? connectedAt : LastValidFrameTime);
+        if (!connected || age > holdSeconds) driver.HoldNetwork();
+        if (!connected) DataState = RobotDataState.Idle;
+        else if (!driver.ModelReady || driver.LocalMode || !driver.AlignmentReady) DataState = RobotDataState.Holding;
+        else if (invalidAt > LastValidFrameTime && now - invalidAt < holdSeconds) DataState = RobotDataState.InvalidFrame;
+        else if (age > stallSeconds && web != null && web.ExpectingFrames) DataState = RobotDataState.Stalled;
+        else if (LastValidFrameTime < 0) DataState = RobotDataState.WaitingFirstFrame;
+        else DataState = age > holdSeconds ? RobotDataState.Holding : RobotDataState.Receiving;
+
+        if (frame == null || !connected || age > holdSeconds) return;
+        float interval = (float)(LastValidFrameTime - lastAppliedTime);
+        if (driver.SubmitNetwork(frame.Position, frame.Rotation, frame.Angles, frame.Received,
+                                 interval > holdSeconds, interval))
+        {
+            lastAppliedTime = LastValidFrameTime;
+            LastAppliedFrameIndex = frame.Index;
+            applied++;
         }
     }
-
 }

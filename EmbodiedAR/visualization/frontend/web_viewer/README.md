@@ -12,7 +12,7 @@ The web service no longer provides PHC robot interaction or its legacy APIs. Pic
 
 ## Spatio-temporal evaluation workbench
 
-The top bar shows the loaded scene and track. **PC Web ⇄ PICO** reports the TCP robot stream and UDP body tracking separately and opens device controls. Switch cameras or themes here. Press **H** to hide the interface and press it again or click the corner button to restore it.
+The top bar shows the loaded scene and track. **PC Web ⇄ PICO** reports the TCP robot stream and UDP body tracking separately and opens device controls. Switch cameras or themes here. Toggle **三屏** to show or hide two synchronized previews. Click a preview to make it the main view. Press **H** to hide the interface and press it again or click the corner button to restore it.
 
 The bottom timeline follows recording replay while active, then returns to the loaded S53 motion when you exit replay. Drag to seek, press **Space** to play or pause, and use **←** or **→** to step by 1/30 second. The speed button cycles through 0.5×, 1× and 2×. Click the FPS readout for the frame-rate history, uptime and logs.
 

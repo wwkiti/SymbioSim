@@ -98,6 +98,63 @@ function PlaybackSlider({ id = "playback-progress", label = "回放位置" }: { 
   </>;
 }
 
+type InferenceState = {
+  actions: string[]; action: string; status: string; mode: string;
+  enabled: boolean; available: boolean; vr_enabled: boolean; predictions: number;
+  latency_ms?: number; fps: number; missing?: string[]; error?: string;
+  pending: boolean; playback: boolean; fileLoaded: boolean;
+};
+
+const phases: Record<string, string> = {
+  disabled: '未启动', unavailable: '不可用', loading: '正在加载', warming_up: '模型预热中',
+  ready: '已就绪，等待人体数据', running: '推理中', completed: '本轮已完成', error: '启动失败',
+};
+
+function InferenceSection() {
+  const [info, setInfo] = useState<InferenceState>();
+  const [selected, setSelected] = useState('');
+  useEffect(() => {
+    const receive = (event: Event) => setInfo((event as CustomEvent<InferenceState>).detail);
+    window.addEventListener('embodiedar:inference', receive);
+    return () => window.removeEventListener('embodiedar:inference', receive);
+  }, []);
+  const send = (operation: string, payload = {}) => {
+    window.dispatchEvent(new CustomEvent('embodiedar:infer', { detail: { operation, payload } }));
+  };
+  const action = selected || info?.action || info?.actions[0] || '';
+  const locked = !info?.available || info.pending || info.playback;
+  const operation = !info?.enabled || info.fileLoaded ? 'start' : action === info.action ? 'reset' : 'switch';
+  const label = { start: '开始推理', reset: '新一轮', switch: '切换动作' }[operation];
+  const latency = info?.latency_ms == null ? '—' : Math.round(info.latency_ms) + ' ms';
+  const mode = info?.mode === 'fixed' ? '固定轨迹' : info?.mode === 'model_fallback' ? '模型回退' : '模型';
+  const phase = info?.enabled && (info.playback || info.fileLoaded) ? '已暂停' : phases[info?.status || 'unavailable'];
+  const missing = info?.missing || [];
+  const hint = info?.error || (!info?.available
+    ? '缺少推理资源或依赖' + (missing.length ? ' · ' + missing.slice(0, 2).join('、') : '')
+      + (missing.length > 2 ? ` 等 ${missing.length} 项` : '')
+    : info.playback ? '请先退出录制回放' : info.fileLoaded ? '开始推理将自动卸载 S53 动作' : '');
+  return <Section icon={Activity} title="实时交互推理" action={
+    <div className="switch-row">
+      <Text as="label" htmlFor="inference-vr" size="1">发送至 VR</Text>
+      <Switch id="inference-vr" size="1" disabled={locked} checked={!!info?.vr_enabled}
+        onCheckedChange={vr_enabled => send('vr', { vr_enabled })} />
+    </div>}>
+    <select id="inference-action" aria-label="选择交互动作" value={action} disabled={locked}
+      onChange={event => setSelected(event.target.value)}>
+      {info?.actions.length ? info.actions.map(name => <option key={name}>{name}</option>) : <option value="">暂无可用动作</option>}
+    </select>
+    <div className="button-grid">
+      <Button id="inference-start" disabled={locked || !action} onClick={() => send(operation, { action })}>
+        {operation === 'start' ? <Play /> : <RefreshCw />}{label}
+      </Button>
+      <Button id="inference-stop" variant="surface" color="red" disabled={!info?.enabled || info.pending}
+        onClick={() => send('stop')}><CircleStop />停止推理</Button>
+    </div>
+    <pre id="inference-status" className="compact-status">{phase}{info?.available && ` · ${info.action} · ${mode}\n预测 ${info.predictions} 帧 · ${info.fps ?? 0} FPS · 延迟 ${latency}`}</pre>
+    <div id="inference-message" title={missing.join('、')} className={`control-message${info?.error ? ' is-error' : ''}`} role="status">{hint}</div>
+  </Section>;
+}
+
 function Controls() {
   return <>
     <Section icon={Radio} title="设备连接">
@@ -107,7 +164,8 @@ function Controls() {
       </div>
       <details className="device-details"><summary><Activity aria-hidden="true" />设备运行详情<ChevronRight aria-hidden="true" /></summary><pre id="device-status" className="compact-status">等待设备连接</pre></details>
     </Section>
-    <Section icon={Bot} title="机器人动作">
+    <Section icon={Bot} title="机器人动作" action={
+      <Button id="s53-motion-unload" size="1" variant="ghost" {...disabledUntilReady}><LogOut />卸载</Button>}>
       <div className="motion-file-row">
         <select id="s53-motion-select" aria-label="选择 S53 JSON 动作文件" disabled><option value="">正在读取动作列表…</option></select>
         <Button id="s53-motion-load" variant="soft" {...disabledUntilReady}><FolderOpen /><span id="s53-motion-load-label">加载</span></Button>
@@ -125,6 +183,7 @@ function Controls() {
       <pre id="s53-motion-status" className="compact-status">尚未加载机器人动作</pre>
       <div id="s53-motion-message" className="control-message" role="status" aria-live="polite" />
     </Section>
+    <InferenceSection />
     <Section icon={Layers3} title="场景与显示" action={<DisplaySwitch id="show-registered-scene">显示三维场景</DisplaySwitch>}>
       <div className="recording-file-row"><select id="scene-select" aria-label="选择场景文件" disabled><option value="">正在读取场景列表…</option></select><IconButton id="scenes-refresh" variant="surface" aria-label="刷新场景列表" title="刷新场景列表"><RefreshCw /></IconButton></div>
       <div id="scene-message" className="control-message" role="status" aria-live="polite" />
@@ -223,6 +282,7 @@ export function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   return <Theme appearance={dark ? 'dark' : 'light'} grayColor="slate" radius="medium" scaling="95%" hasBackground={false}>
     <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
+      <div id="camera-previews" />
       <OpeningExperience />
       <DeleteConfirmation />
       <IconButton id="sidebar-toggle" variant="ghost" color="gray" className="sidebar-toggle is-collapsed" aria-label="展开 SymbioSim 控制面板" aria-controls="hud" aria-expanded="false" title="移至左侧边缘展开控制面板"><ChevronRight aria-hidden="true" /></IconButton>

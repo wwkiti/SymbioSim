@@ -14,6 +14,10 @@ using CommonUsages = UnityEngine.XR.CommonUsages;
 public sealed class LabAnchorCalibration : MonoBehaviour
 {
     [SerializeField] private TMP_FontAsset font;
+    [SerializeField] private Material pointerMaterial;
+    [SerializeField] private Transform leftControllerPrefab;
+    [SerializeField] private Transform rightControllerPrefab;
+    private Transform leftModel, rightModel;
     private const float MinimumPointDistance = 0.25f;
     private const float MinimumDownwardRay = 0.1f;
     private const float MaximumRayDistance = 10f;
@@ -61,16 +65,23 @@ public sealed class LabAnchorCalibration : MonoBehaviour
         prompt.fontSize = 3.8f;
         prompt.enableWordWrapping = true;
         prompt.rectTransform.sizeDelta = new Vector2(18f, 8f);
-        prompt.color = Color.white;
+        prompt.color = KuavoUi.RayStart;
+        prompt.outlineColor = KuavoUi.Brand;
+        prompt.outlineWidth = 0.18f;
         Show(message);
 
-        // An unlit shader keeps the selection indicators visible without scene lights.
-        Shader shader = Shader.Find("Sprites/Default");
-        rayMaterial = new Material(shader) { color = Color.cyan };
-        aimMaterial = new Material(shader) { color = Color.cyan };
-        originMaterial = new Material(shader) { color = Color.yellow };
+        leftModel = Instantiate(leftControllerPrefab, transform);
+        rightModel = Instantiate(rightControllerPrefab, transform);
+        // Serialized material keeps the unlit stereo shader in Android builds.
+        rayMaterial = new Material(pointerMaterial) { color = Color.white };
+        aimMaterial = new Material(pointerMaterial) { color = KuavoUi.Blue };
+        originMaterial = new Material(pointerMaterial) { color = KuavoUi.Brand };
         rayLine = CreateLine("Controller floor ray", rayMaterial, 0.008f);
-        directionLine = CreateLine("Selected forward direction", originMaterial, 0.012f);
+        rayLine.startColor = KuavoUi.RayStart;
+        rayLine.endColor = KuavoUi.Blue;
+        directionLine = CreateLine("Selected forward direction", rayMaterial, 0.012f);
+        directionLine.startColor = KuavoUi.Brand;
+        directionLine.endColor = KuavoUi.RayHighlight;
         aimMarker = CreateMarker("Floor selection", aimMaterial);
         originMarker = CreateMarker("Laboratory origin", originMaterial);
         originMarker.SetActive(false);
@@ -109,7 +120,11 @@ public sealed class LabAnchorCalibration : MonoBehaviour
 
         bool floorReady = IsFloorTracking();
         var right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-        bool rightTracked = IsTracked(right);
+        var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        bool controllers = PXR_HandTracking.GetActiveInputDevice() != ActiveInputDevice.HandTrackingActive;
+        UpdateModel(leftModel, left, controllers && IsTracked(left));
+        bool rightTracked = controllers && IsTracked(right);
+        UpdateModel(rightModel, right, rightTracked);
         Vector3 controllerPosition = default;
         Vector3 floorPoint = default;
         bool hasPoint = floorReady && rightTracked && TryGetFloorPoint(right, out controllerPosition, out floorPoint);
@@ -135,8 +150,12 @@ public sealed class LabAnchorCalibration : MonoBehaviour
         }
 
         bool pressed = right.isValid && right.TryGetFeatureValue(CommonUsages.primaryButton, out bool primary) && primary;
+        if (pressed != previousButton)
+        {
+            rayLine.startColor = pressed ? KuavoUi.Brand : KuavoUi.RayStart;
+            rayLine.endColor = pressed ? KuavoUi.RayHighlight : KuavoUi.Blue;
+        }
         bool resetPressed = right.isValid && right.TryGetFeatureValue(CommonUsages.secondaryButton, out bool secondary) && secondary;
-        var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
         bool cancelPressed = left.isValid && left.TryGetFeatureValue(CommonUsages.secondaryButton, out bool cancel) && cancel;
         // The shortcut/failed-startup entry buttons must be released before
         // accepting selections in this scene.
@@ -176,6 +195,17 @@ public sealed class LabAnchorCalibration : MonoBehaviour
         previousButton = pressed;
         previousResetButton = resetPressed;
         previousCancelButton = cancelPressed;
+    }
+
+    private static void UpdateModel(Transform model, InputDevice device, bool tracked)
+    {
+        if (tracked && device.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 position) &&
+            device.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion rotation))
+        {
+            model.SetPositionAndRotation(position, rotation);
+            if (!model.gameObject.activeSelf) model.gameObject.SetActive(true);
+        }
+        else if (model.gameObject.activeSelf) model.gameObject.SetActive(false);
     }
 
     private static bool IsTracked(InputDevice device)

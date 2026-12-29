@@ -19,6 +19,7 @@ import numpy as np
 from visualization.backend.recording_manager import RecordingManager
 from visualization.backend.playback_manager import PlaybackManager
 from visualization.backend.robot_motion_manager import RobotMotionManager
+from visualization.inference.stream import InferenceStream
 from visualization.robot import ROBOT_MODEL_DIR
 from visualization.robot.vr_message_encoder import PROTOCOL
 
@@ -130,7 +131,7 @@ def _parse_return_chr(return_chr):
     return root_pos.astype(np.float32), root_quat_wxyz, dof
 
 
-def _pico_mocap_entry(vis_queue, event_queue, ready_event=None):
+def _pico_mocap_entry(vis_queue, event_queue, ready_event=None, shutdown_event=None):
     from visualization.human.pico_mocap_runner import run_pico_mocap
 
     try:
@@ -138,6 +139,7 @@ def _pico_mocap_entry(vis_queue, event_queue, ready_event=None):
             vis_queue,
             event_queue=event_queue,
             ready_event=ready_event,
+            shutdown_event=shutdown_event,
             bind_ip="0.0.0.0",
             port=PICO_SOURCE_PORT,
         )
@@ -440,7 +442,7 @@ class ProcessController:
         self._vis_queue = vis_queue
         self._lock = threading.Lock()
         self._device_event_queue = multiprocessing.Queue()
-        self._mocap_ready_event = None
+        self._mocap_ready_event = self._mocap_shutdown_event = None
         self._mocap_proc = None
         self._vr_connected_event = multiprocessing.Event()
         self._vr_server = VRTcpServer(state, self._vr_connected_event)
@@ -454,9 +456,10 @@ class ProcessController:
         # connection wait before its replacement Pico listener has bound UDP.
         ready_event = multiprocessing.Event()
         self._mocap_ready_event = ready_event
+        self._mocap_shutdown_event = multiprocessing.Event()
         proc = multiprocessing.Process(
             target=_pico_mocap_entry,
-            args=(self._vis_queue, self._device_event_queue, ready_event),
+            args=(self._vis_queue, self._device_event_queue, ready_event, self._mocap_shutdown_event),
             daemon=True,
         )
         proc.start()
@@ -521,6 +524,9 @@ class ProcessController:
         proc = self._mocap_proc
         self._mocap_proc = None
         self._mocap_ready_event = None
+        if self._mocap_shutdown_event is not None:
+            self._mocap_shutdown_event.set()
+            self._mocap_shutdown_event = None
         if proc is None:
             return
         if proc.is_alive():
@@ -540,6 +546,8 @@ class ViewerState:
         self._lock = threading.Lock()
         self._recording_manager = recording_manager
         self._last_serialized_mesh_seq = None
+        self._last_human_frame_at = None
+        self._tracking_space_epoch = None
         self._state = {
             "timestamp": 0.0,
             "system_status": "DISCONNECTED",
@@ -823,11 +831,23 @@ class ViewerState:
             self._state["debug_meta"]["last_human_timestamp"] = self._state["timestamp"]
             self._state["debug_meta"]["last_human_trans"] = None if trans_arr is None else trans_arr.tolist()
             self._update_diff_locked()
+            # Mesh completion also updates the display timestamp. Only live
+            # human input counts towards the headset's frame age.
+            if any(msg.get(field) is not None for field in ("pose", "kp", "trans", "joints")):
+                self._last_human_frame_at = time.monotonic()
+                self._tracking_space_epoch = msg.get("tracking_space_epoch")
             human_state = self._state["human"]
         if self._recording_manager is not None:
             # Preview may coalesce meshes in HumanMeshWorker.  Recording gets
             # the raw estimated pose through its own bounded 30 FPS pipeline.
             self._recording_manager.submit_human_input(human_state)
+
+    def human_status(self):
+        with self._lock:
+            age_ms = None
+            if self._last_human_frame_at is not None:
+                age_ms = round((time.monotonic() - self._last_human_frame_at) * 1000)
+            return {"last_frame_age_ms": age_ms, "tracking_space_epoch": self._tracking_space_epoch}
 
     def update_human_mesh(self, vertices, faces, smpl_joints, mesh_seq):
         with self._lock:
@@ -893,10 +913,13 @@ def make_handler(
     recording_manager: RecordingManager,
     playback_manager: PlaybackManager,
     robot_motion_manager=None,
+    stream=None,
 ):
     # HTTP handlers run concurrently.  Coordinate the mutually-exclusive
     # start/load transitions rather than relying on frontend button state.
-    recording_playback_lock = threading.Lock()
+    if stream is None:
+        stream = InferenceStream(None, None, None)
+    recording_playback_lock = stream.lock
     if robot_motion_manager is None:
         transport = controller.vr_transport if isinstance(controller, ProcessController) else None
         robot_motion_manager = RobotMotionManager(transport=transport)
@@ -922,7 +945,35 @@ def make_handler(
                 robot_motion_manager.update(state)
                 snapshot = playback_manager.apply_to_live_snapshot(state.snapshot())
                 snapshot["robot_motion"] = robot_motion_manager.status()
+                snapshot["inference"] = stream.status(
+                    blocked=snapshot["robot_motion"]["loaded"] or playback_manager.is_playback_active())
                 self._send_json(snapshot)
+                return
+
+            if path == "/api/inference/status":
+                # Poll independently of /state, whose snapshot consumes the next mesh.
+                with recording_playback_lock:
+                    motion = robot_motion_manager.status()
+                    playback_active = playback_manager.is_playback_active()
+                    inference = stream.status(blocked=motion["loaded"] or playback_active)
+                    vr = motion.get("vr_transport")
+                    if vr is None:
+                        transport = getattr(controller, "vr_transport", None)
+                        vr = transport.status() if transport is not None else None
+                    if not isinstance(vr, dict):
+                        vr = {}
+                self._send_json({
+                    "ok": True,
+                    "inference": inference,
+                    "vr": {
+                        "connected": vr.get("connected", False),
+                        "sent_frames": vr.get("sent_frames", 0),
+                        "dropped_frames": vr.get("dropped_frames", 0),
+                    },
+                    "robot_motion": {"loaded": motion["loaded"], "playing": motion["playing"]},
+                    "playback_active": playback_active,
+                    "human": state.human_status(),
+                })
                 return
 
             if path == "/api/robot-motion/status":
@@ -1074,6 +1125,39 @@ def make_handler(
                 self._send_json({"ok": False, "error_message": "request JSON must be an object"}, status_code=400)
                 return
 
+            if path.startswith("/api/inference/"):
+                operation = path.rsplit("/", 1)[-1]
+                with recording_playback_lock:
+                    try:
+                        if operation in ("start", "switch", "reset"):
+                            if playback_manager.is_playback_active():
+                                self._send_json({"ok": False, "error_message": "请先退出录制回放。"}, status_code=409)
+                                return
+                            action = stream.action if operation == "reset" else request_data.get("action")
+                            # Switching/resetting keeps the current session (including CLI preview).
+                            # A new interactive session uses the last explicit VR choice, initially on.
+                            vr = request_data.get("vr_enabled")
+                            if "vr_enabled" in request_data and not isinstance(vr, bool):
+                                raise ValueError("vr_enabled 必须为布尔值。")
+                            if operation == "start" and vr is None:
+                                vr = stream.start_vr_enabled
+                            stream.start(action, vr)
+                            # Validate the request before releasing a working file.
+                            robot_motion_manager.unload()
+                        elif operation == "stop":
+                            stream.stop()
+                        elif operation == "vr":
+                            stream.set_vr(request_data.get("vr_enabled"))
+                        else:
+                            self._send_json({"ok": False, "error_message": "unknown endpoint"}, status_code=404)
+                            return
+                        self._send_json({"ok": True, "inference": stream.status(),
+                                         "robot_motion": robot_motion_manager.status()})
+                    except (RuntimeError, ValueError, OSError) as exc:
+                        self._send_json({"ok": False, "error_message": str(exc),
+                                         "inference": stream.status()}, status_code=400)
+                return
+
             if path.startswith("/api/robot-motion/"):
                 with recording_playback_lock:
                     if playback_manager.is_playback_active():
@@ -1083,6 +1167,9 @@ def make_handler(
                     try:
                         if operation == "load":
                             robot_motion_manager.load(_resolve_s53_motion(request_data.get("filename")))
+                            stream.invalidate()
+                        elif operation == "unload":
+                            robot_motion_manager.unload()
                         elif operation == "play":
                             robot_motion_manager.play()
                         elif operation == "pause":
@@ -1119,6 +1206,7 @@ def make_handler(
                         return
                     try:
                         playback = playback_manager.load(filename)
+                        stream.invalidate()
                         if robot_motion_manager.status()["loaded"]:
                             robot_motion_manager.pause()
                         self._send_json({"ok": True, "playback": playback})
@@ -1252,6 +1340,7 @@ def make_handler(
                     )
                     return
             elif action == "stop":
+                stream.invalidate()
                 robot_motion_manager.stop(reset_pose=False)
                 robot_motion_manager.update(state)
                 controller.stop()
@@ -1279,15 +1368,16 @@ def _start_http_server(
     host: str,
     port: int,
     robot_motion_manager=None,
+    stream=None,
 ):
-    handler = make_handler(state, controller, recording_manager, playback_manager, robot_motion_manager)
+    handler = make_handler(state, controller, recording_manager, playback_manager, robot_motion_manager, stream)
     server = ThreadingHTTPServer((host, port), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server
 
 
-def run_viewer_hub(vis_queue, web_port=8081, host="127.0.0.1"):
+def run_viewer_hub(vis_queue, web_port=8081, host="127.0.0.1", inference=None):
     from visualization.robot.robot_model import (
         RobotLinkTransformExporter,
         RobotMeshManifestExporter,
@@ -1303,6 +1393,7 @@ def run_viewer_hub(vis_queue, web_port=8081, host="127.0.0.1"):
     robot_mesh_manifest = RobotMeshManifestExporter().export()
     mesh_worker = HumanMeshWorker(state)
     server = None
+    stream = InferenceStream(inference, vis_queue, controller.vr_transport)
     mock_return_chr = make_mock_return_chr()
     state.update_robot(
         mock_return_chr,
@@ -1317,11 +1408,13 @@ def run_viewer_hub(vis_queue, web_port=8081, host="127.0.0.1"):
             recording_manager=recording_manager,
             playback_manager=playback_manager,
             robot_motion_manager=robot_motion_manager,
+            stream=stream,
             host=host,
             port=web_port,
         )
         print(f"[web-viewer] ready: http://{host}:{web_port}", flush=True)
     except Exception:
+        stream.close()
         print("[web-viewer] startup error", flush=True)
         traceback.print_exc()
         if server is not None:
@@ -1365,10 +1458,25 @@ def run_viewer_hub(vis_queue, web_port=8081, host="127.0.0.1"):
             elif msg_type == "human":
                 state.update_human(msg)
                 mesh_worker.submit(msg)
+            if msg_type in ("human", "prediction", "inference_status"):
+                with stream.lock:
+                    if msg_type == "inference_status":
+                        stream.handle(msg, None, state, robot_transform_exporter, robot_mesh_manifest)
+                        continue
+                    if not stream.enabled or playback_manager.is_playback_active() or robot_motion_manager.status()["loaded"]:
+                        continue
+                    pid = controller.debug_snapshot()["mocap_pid"]
+                    if pid is None:
+                        continue
+                    if msg_type == "human":
+                        stream.submit(msg, pid)
+                    else:
+                        stream.handle(msg, pid, state, robot_transform_exporter, robot_mesh_manifest)
     except Exception:
         print("[web-viewer] crashed", flush=True)
         traceback.print_exc()
     finally:
+        stream.close()
         controller.stop()
         mesh_worker.stop()
         if server is not None:

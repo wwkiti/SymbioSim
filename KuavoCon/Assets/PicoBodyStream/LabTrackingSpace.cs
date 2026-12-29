@@ -7,6 +7,7 @@ namespace PicoBodyStream
     {
         private static Pose trackingToLab;
         private static bool valid;
+        public static event System.Action Invalidated;
 
         public static void SetTrackingToLab(Pose pose)
         {
@@ -16,7 +17,9 @@ namespace PicoBodyStream
 
         public static void Invalidate()
         {
+            if (!valid) return;
             valid = false;
+            Invalidated?.Invoke();
         }
 
         public static bool TryGetTrackingToLab(out Pose pose)

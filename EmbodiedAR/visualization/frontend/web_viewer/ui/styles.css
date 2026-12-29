@@ -129,6 +129,8 @@ svg { flex-shrink: 0; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .switch-row label { margin: 0; color: var(--ink); font-size: 12px; }
 .recording-file-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+#inference-action { width: 100%; }
+#inference-status { padding-block: 7px; line-height: 1.55; }
 .motion-file-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
 .motion-file-row + .motion-buttons { margin-top: 12px; }
 .motion-buttons { display: flex; align-items: center; justify-content: center; gap: 18px; }

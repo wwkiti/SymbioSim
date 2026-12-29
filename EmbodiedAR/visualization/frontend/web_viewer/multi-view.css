@@ -1,0 +1,54 @@
+/* The preview buttons are in the same Radix theme as the toolbar. Their
+   transparent interiors reveal the two rounded tiles on the WebGL canvas. */
+#camera-previews {
+  position: absolute;
+  top: max(76px, calc(env(safe-area-inset-top) + 62px));
+  right: 16px;
+  display: grid;
+  gap: 12px;
+}
+.camera-preview {
+  width: clamp(134px, 21vw, 340px);
+  height: clamp(68px, min(19vh, 14vw), 205px);
+  display: flex;
+  align-items: flex-start;
+  padding: 9px;
+  border: none;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--edge), var(--lift);
+  background: transparent;
+  pointer-events: auto;
+  text-align: left;
+}
+.camera-preview span {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--frost);
+  box-shadow: 0 0 0 1px var(--hairline);
+  color: var(--ink);
+  font: 550 12px/1.5 var(--default-font-family);
+}
+.camera-preview:disabled { background: var(--frost); cursor: default; }
+.camera-preview:disabled span { background: var(--wash); color: var(--sub); box-shadow: none; }
+.camera-preview:is(:enabled:hover, :focus-visible) {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.camera-preview:enabled:hover span { background: var(--accent-9); color: var(--accent-contrast); }
+.workspace .camera-switch #multi-view-toggle { margin-left: 3px; }
+@media (max-width: 590px) {
+  #camera-previews { right: 8px; gap: 8px; }
+  .camera-preview { height: 80px; padding: 6px; }
+}
+@media (max-height: 460px) {
+  #camera-previews { grid-auto-flow: column; top: 66px; gap: 8px; }
+  .camera-preview { width: min(30vw, 152px); height: 64px; padding: 5px; }
+}
+@container (max-width: 445px) {
+  .telemetry-bar .link-pill strong, .telemetry-bar .link-pill > svg { display: none; }
+  .telemetry-bar .link-state:first-of-type { border: 0; margin: 0; padding: 0; }
+  .telemetry-bar .link-state { font-size: 10px; gap: 3px; }
+}
+@container (max-width: 365px) {
+  .telemetry-bar .link-state { font-size: 0; gap: 0; }
+}

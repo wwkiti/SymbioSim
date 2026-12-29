@@ -27,6 +27,7 @@ playwright-report/
 *.tmp
 
 # Local models, scenes and recordings
+SMPL_NEUTRAL.pkl
 /smpl/data/
 /smpl/*.obj
 /smpl/*.txt
@@ -41,3 +42,9 @@ playwright-report/
 
 # Source distribution output
 /dist/
+
+# Optional interaction inference assets
+/inference_assets/
+*.ckpt
+*.pth
+*.t7

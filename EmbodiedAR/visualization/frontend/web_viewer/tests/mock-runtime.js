@@ -21,6 +21,16 @@ export async function mockRuntime(page, state = {}) {
     if (url === '/api/scenes') return route.fulfill({ json: { ok: true, filenames: [] } });
     if (url === '/api/recordings') return route.fulfill({ json: { ok: true, recordings: [{ filename: 'sample.json.gz', duration_seconds: 12, human_frame_count: 120, robot_frame_count: 120 }] } });
     if (url === '/api/robot-motion/load') Object.assign(motion, { loaded: true, playing: false, filename: payload.filename, position_seconds: 0, vr_status: 'prepared' });
+    if (url === '/api/robot-motion/unload') Object.assign(motion, { loaded: false, playing: false, filename: '', position_seconds: 0, vr_status: 'idle' });
+    if (url.startsWith('/api/inference/') && state.inference) {
+      if (url.endsWith('/vr')) state.inference.vr_enabled = payload.vr_enabled;
+      else if (url.endsWith('/stop')) Object.assign(state.inference, { enabled: false, active: false, status: 'disabled' });
+      else {
+        Object.assign(motion, { loaded: false, playing: false, filename: '' });
+        Object.assign(state.inference, { action: payload.action, status: 'running', enabled: true, active: true, predictions: 14, fps: 10, latency_ms: 37.2 });
+      }
+      return route.fulfill({ json: { ok: true, inference: state.inference, robot_motion: motion } });
+    }
     if (url === '/api/robot-motion/play') Object.assign(motion, { playing: true, vr_status: 'sending' });
     if (url === '/api/robot-motion/pause') Object.assign(motion, { playing: false, vr_status: 'paused' });
     if (url === '/api/robot-motion/stop') Object.assign(motion, { playing: false, position_seconds: 0, vr_status: 'stopped' });

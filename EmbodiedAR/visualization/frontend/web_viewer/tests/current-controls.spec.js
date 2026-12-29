@@ -139,8 +139,10 @@ test('recording controls and timeline remain functional across tab switches', as
 });
 
 test('deck pins the selected tab, restores focus and leaves the full viewport to the renderer', async ({ page }) => {
+  // Chromium may issue a pointermove at (0, 0) on navigation, inside the hover trigger.
   await mockRuntime(page);
   await page.goto('/');
+  await page.mouse.move(720, 450);
   const trigger = page.locator('#sidebar-toggle');
   const panel = page.locator('#hud');
   const controls = page.locator('.mode-nav [data-tab="controls"]');

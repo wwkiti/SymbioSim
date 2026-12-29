@@ -19,6 +19,12 @@ EmbodiedAR is a web viewer for observing and recording human and robot motion an
 
 This project provides the receiver and web viewer. See [KuavoCon](../KuavoCon/README.md) for the VR client. The scope excludes robot hardware control, training pipelines and human-to-robot motion retargeting.
 
+## Optional three-camera view and live inference
+
+The viewer starts with one camera. Toggle **三屏** in the top bar without reloading, or open [three synchronized cameras](http://127.0.0.1:8081/?views=3) directly. Click a preview to promote it. No extra frontend packages are required.
+
+For live interaction, install `python -m pip install -r requirements-inference.txt` and run `./start_web_viewer.sh --infer Handshake --inference-root /path/to/trusted-assets --device cuda:0`. Connect Pico through the existing controls. Omit `--infer` to start on demand from the live interaction card. Interactive starts send to VR by default. The card lets you change actions, reset a round, stop, or turn VR output off. The server remembers that choice until you change it or restart the service. CLI auto-starts require `--infer-vr` for VR output. Missing assets disable inference only. Unload an S53 motion to resume live inference, or start a new round to unload it automatically. See the [external asset layout and offline test](docs/live_interaction.md).
+
 ## Installation and startup
 
 Run the following commands from `EmbodiedAR/`. The reference dependency versions come from an existing Python 3.8.20 environment. You can use Python 3.10 for a new environment. The dependency set includes older SMPL and Chumpy code, so compatibility with Python 3.11 and later is uncertain.

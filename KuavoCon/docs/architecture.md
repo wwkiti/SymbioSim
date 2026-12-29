@@ -1,86 +1,70 @@
-# VR 客户端架构
+# KuavoCon 实时交互架构
 
-[项目首页](../README_ZH.md) · [两端连接配置](../../docs/vr_pc_setup_zh.md) · [统一通信协议](../../docs/communication_protocol.md)
+[项目首页](../README_ZH.md) · [空间标定](spatial_anchor_guide.md) · [通信协议](../../docs/communication_protocol.md)
 
-KuavoCon 是面向 PICO 4 Ultra 的 Unity Android 应用。它通过空间锚点建立实验室坐标系，接收并显示 S53 机器人动作，同时将佩戴者的全身骨骼发送给 Web/Python 端。
+KuavoCon 是运行在 PICO 4 Ultra 上的 Unity 2022.3.62f3 Android 客户端，使用 ARM64、IL2CPP、PXR Loader 和 PICO Integration SDK 3.4.0。场景预置一个 S53 模型，用于显示后端计算的机器人姿态。头显将佩戴者的 24 个关节转换到实验室坐标后发给 EmbodiedAR。模型推理、动作初始位置、关节适配、贴地和三屏渲染均在电脑端完成。
 
-本说明由原《KuavoCon 项目架构汇总》整理为 Markdown，并按当前目录和代码核对。已移除“尚未提交 Git”等过时过程描述；不以脚本数量或行数作为项目接口约定。
+## 场景和依赖
 
-## 技术与依赖
+构建按 `LabAnchorStartup`、`AnchorCalibration`、`RobotKuavoInteractor` 顺序启用。启动场景初始化空间锚点服务并恢复已保存的 UUID。首次使用或选择重标定时，在标定场景用两个地面点定义原点和水平正方向，保存后回到启动场景。恢复成功才进入主场景。
 
-- Unity 2022.3.62f3，Android ARM64 / IL2CPP；精确配置以 `ProjectSettings/` 为准。
-- PICO Integration SDK 3.4.0：设备、彩色透视、空间锚点和身体追踪。
-- OpenXR、XR Hands、XR Interaction Toolkit、Input System：手部追踪和交互。
-- 本地补丁版 URDF Importer：S53 模型导入及 ArticulationBody 关节链。
-- Newtonsoft.Json：机器人 JSON 解析；TextMesh Pro、ProBuilder 和 Post Processing 提供界面及场景支持。
-
-包版本由 `Packages/manifest.json` 和 `packages-lock.json` 维护；`UnityPackages/` 中的定制 URDF 包是依赖，不是可随意删除的缓存。公开分发相关说明见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
-
-## 模块
-
-| 模块 | 主要脚本 | 职责 |
-| --- | --- | --- |
-| 启动和锚点恢复 | `LabAnchorStartup` | 初始化空间锚点服务，查询/恢复已有锚点，分流到标定或主场景 |
-| 两点标定 | `LabAnchorCalibration` | 选择地面原点及方向点，创建和持久化新锚点 |
-| 持续空间对齐 | `LabAnchorAlignment`、`StartupTrackingRecenter`、`LabTrackingSpace` | 定位锚点、维护追踪空间到实验室坐标的变换，并提供给动捕发送器 |
-| 重新标定和清理 | `LabAnchorRecalibrationShortcut`、`LabAnchorRetiredCleanup` | 处理重标定入口和废弃锚点清理 |
-| 机器人显示 | `RobotController` | TCP 连接、换行拆帧、最新帧消费、S53 关节和底座更新 |
-| 本地动作播放 | `S53JsonMotionPlayer` | 读取 S53 JSON，按时间插值并驱动模型；不等同于网络接收入口 |
-| 人体推流 | `BodyTrackingUdpStreamer` | 读取 PICO 身体数据，转换到实验室坐标后打包为 PBS3 UDP 分片 |
-| 手势交互 | `PicoOpenXRHandInput`、`PicoHandRayInteractor`、`HandInteractor`、`TankSelectBehavior` | 捏合输入、射线 UI、抓取和选中材质 |
-| 场景辅助 | `EnableVideoSeeThrough`、`FloorCapture`、`FollowTargetController`、`FixedSideControlsHeightFollower`、`ShowAxisInfo` | 透视显示、界面跟随、场景及坐标调试 |
-| 编辑器工具 | `FixHandVisualJoints` | 为手部骨架绑定 XR Hands 关节驱动 |
-
-脚本主要位于 `Assets/Scripts/`；动捕及共享空间状态位于 `Assets/PicoBodyStream/`，编辑器工具位于 `Assets/Editor/`。
-
-## 场景流程
-
-```text
-LabAnchorStartup
-  ├─ 已有锚点且恢复成功 ──────────→ RobotKuavoInteractor
-  └─ 首次使用 / 用户选择重新标定 → AnchorCalibration
-                                      └─ 保存锚点后回到启动恢复流程
-```
-
-构建设置中三个场景按 `LabAnchorStartup`、`AnchorCalibration`、`RobotKuavoInteractor` 顺序启用。启动时不应跳过锚点恢复流程直接以主场景替代真机验证。
-
-首次标定选择实验室地面原点及沿重建场景 X 正方向的方向点，两点至少相距 25 厘米。运行中可按既定手柄组合重新标定，失败重试和取消逻辑见 [使用说明](spatial_anchor_guide.md)。机器人模型、人体发送及手势交互由主场景承载。
-
-## 数据与线程
-
-```text
-Web TCP JSONL → 后台接收线程 → 最新机器人帧 → FixedUpdate → S53 关节及底座
-
-空间锚点 → LabTrackingSpace → 追踪空间到实验室坐标变换
-                                    ↓
-PICO 身体追踪 → 实验室坐标下的关节 → PBS3 分片 → Web UDP 接收器
-```
-
-### 机器人接收
-
-`RobotController` 作为 TCP 客户端连接 Web，接收线程按 LF 换行提取消息，通过线程安全的最新消息槽交给主线程。只消费最新帧，断线后按设置重连；Unity 模型更新在 `FixedUpdate` 中执行，当前固定步长为 1/50 秒。
-
-27 个单自由度关节按名称绑定，顺序为左右腿各 6、腰 1、左右臂各 7。代码将关节名称 `_joint` 映射到模型连杆名称 `_link`，不是按层级遍历顺序猜测关节。根 ArticulationBody 与关节缺失会报告初始化错误。
-
-显示模式关闭重力、关节摩擦与碰撞体并固定根节点；角度直接应用于关节，底座通过 TeleportRoot 更新。该模型用于可视化，不是物理控制或真实机器人控制接口。`S53JsonMotionPlayer` 另提供文件插值播放能力，其存在不代表主场景已自动启用该路径。
-
-### 动捕与空间对齐
-
-`BodyTrackingUdpStreamer` 获取 PICO 身体追踪数据，在发送前应用 `LabTrackingSpace` 提供的追踪空间到实验室坐标变换。位姿和速度向量在序列化前转换；帧头包含 UTC ticks 与 tracking-space epoch。默认目标频率为 60 Hz，发送用二进制分片；编辑器模拟数据不能验证实际身体追踪或锚点恢复。
-
-`LabAnchorAlignment` 持续定位锚点，当前重试/刷新间隔为 0.5 秒。空间状态通过 `LabTrackingSpace` 与动捕模块共享。锚点或定位不可用时，动捕发送暂停；重新定位或追踪空间变化通过 epoch 区分旧、新数据。
-
-## 坐标约定
-
-| 坐标 | 含义 |
+| 主场景对象 | 组件和职责 |
 | --- | --- |
-| Web 动作源坐标 | 右手系、Z 向上；root_pos 和 root_quat_xyzw 使用此约定 |
-| Unity 世界坐标 | Y 向上；机器人数据的轴转换由 Web 编码器完成，VR 不重复转换 |
-| 头显追踪空间 | 设备定位空间，可能随重定位变化 |
-| 实验室坐标 | 由锚点原点和方向点确定；重建场景 X 正方向对应 Unity Z 正方向 |
+| XR Origin | `StartupTrackingRecenter` 在 Android 动态挂载 `LabAnchorAlignment`，用锚点逆变换设置 XR Origin |
+| PicoBodyStream | `KuavoNetworkSettings` 早期加载网络配置，`BodyTrackingUdpStreamer` 发送人体，`EmbodiedARClient` 异步控制推理 |
+| S53_ReferenceColors | `RobotController` 接收姿态，`S53JsonMotionPlayer` 采样本地动作，`S53PoseDriver` 独占模型写入 |
+| Fixed Side Controls Canvas | `KuavoInteractionPanel` 在运行时生成控制页、14 项动作页和数字键盘，默认折叠 |
 
-精确字段、坐标映射和 PBS3 布局统一维护在 [通信协议](../../docs/communication_protocol.md)，本文件不再复制协议定义。
+主面板使用 NotoSansSC SDF 和现有 XR 射线。展开和点击“居中”时，`FixedSideControlsHeightFollower` 将面板放在水平视线前方 1.25 米、下移 6 厘米的位置，随后保持世界坐标不变。收起后入口在前方 1.2 米、下移 24 厘米，转头超过 45° 或移动超过 0.8 米才平滑跟随。旧 Canvas (2) 已停用。S53 预制体 GUID 为 `b685bb44286101b41a71d3f515290935`，接收器、驱动器和播放器是主场景的预制体实例追加组件。启动推理或播放不会重新创建模型。
 
-## 验证边界
+`Assets/PicoBodyStream` 中的独立程序集只显式依赖 `Unity.XR.PICO`。共享变换、失效事件和 epoch 分配器都位于该程序集。`Assets/Scripts` 中的默认程序集主动调用推流器的配置接口。保持此依赖方向，避免动捕模块引用默认程序集。包版本和本地补丁版 URDF Importer 由 Packages 和 UnityPackages 管理。
 
-AR 端已完成 PICO 真机验收。部署时，请在目标设备上检查空间数据权限、锚点恢复以及实际姿态和位置的对齐精度。若使用动捕速度字段，请单独验证。当前流程以场景中实际启用的组件为准，`Assets` 中还保留了调试和早期交互脚本。
+## 网络切换和 HTTP
+
+`KuavoNetworkSettings` 在执行顺序 -2000 的 Awake 中加载四个独立的 `KuavoCon.Network.*` 设置。已保存的有效值优先于场景配置，最终回退到 `192.168.31.230`、TCP 10086、UDP 10086、HTTP 8081。只接受规范的单播 IPv4 和 1 至 65535 端口，真机拒绝回环地址。通过校验后分别配置三条链路，保存并发出 `ConfigurationChanged` 事件。地址切换会关闭旧连接、替换 UDP 目标、撤销旧 HTTP 请求。网络恢复默认值不修改锚点或追踪代次。
+
+`EmbodiedARClient` 通过 UnityWebRequest 每 0.75 秒轮询一次 `GET /api/inference/status`。同时最多一个请求，超时 2 秒，控制请求可抢占轮询。HTTP 404 会提示重启旧版 Web 服务。其他查询失败或状态超过 3 秒会显示“服务状态未知”。客户端不轮询带网格的完整状态接口，HTTP 故障不影响其余链路。明文 HTTP 配置仅用于受信任实验室，详见 [部署说明](../README_ZH.md)。
+
+| 用户操作 | POST 路径 | JSON 请求体 |
+| --- | --- | --- |
+| 开始、切换 | `/api/inference/start`、`/api/inference/switch` | 开始默认传 `{"action":"Handshake","vr_enabled":true}`。已关闭 VR 或切换动作时只传 `action`，沿用服务器选择。 |
+| 新一轮、停止推理 | `/api/inference/reset`、`/api/inference/stop` | `{}` |
+| 显式开关 VR | `/api/inference/vr` | `{"vr_enabled":true}` 或 `false` |
+
+面板按服务器动作列表展示 14 个支持的标签，离线时保留相同标签。服务器维护当前动作、推理代次和 VR 开关。展开后顶部状态栏每 0.2 秒更新 TCP、人体 UDP、锚点、动作、推理和 VR 发送状态。底部显示运行模式、追踪代次、服务端帧龄或错误。推理停止后设备会话保持，人体推流仍受定位和追踪状态控制。
+
+## S53 数据和唯一写入者
+
+```text
+TCP 后台线程 → 严格解析 JSONL → 单个最新帧 → RobotController.FixedUpdate ─┐
+                                                                         ├→ S53PoseDriver
+本地 JSON → 校验整段 → S53JsonMotionPlayer 按物理时间采样 ────────────────┘
+```
+
+每次启动 TCP 使用独立连接对象保存不可变端点与超时设置、可关闭的 socket 和最新帧。旧线程无法发布到新连接。连接超时 5 秒，断线默认间隔 1 秒重试。停用、暂停和销毁会关闭建连中或阻塞读取中的 socket，唤醒重连等待。模型预热和关闭 VR 可长时间没有数据，读取不使用短超时。
+
+`s53-unity-jsonl-v1` 按 LF 分行，UTF-8 单行上限 64 KiB。超长行丢弃到下一个 LF。只接受 `frame_index`、`root_position_unity`、`root_rotation_unity_xyzw`、`joint_angles_rad` 四个字段。校验非负整数、3/4/27 长度、有限数值及非零四元数。帧号可以重复、跳跃或回退。数据行不携带推理代次，收到 HTTP 新代次或控制确认时，按请求发起时刻过滤旧目标，保留早于 HTTP 响应到达的新帧。已在传输中的旧行无法仅靠帧号辨别。
+
+| 数据状态 | 判定 |
+| --- | --- |
+| Idle / WaitingFirstFrame | 未连接，或已连接仍在等待首个有效姿态 |
+| Receiving | 最近 0.5 秒有有效帧 |
+| Holding | 有效帧中断超过 0.5 秒、定位不可用或本地模式占用 |
+| Stalled | 超过 2 秒未收到有效帧，且服务端明确处于应发送状态 |
+| InvalidFrame | 最近收到无效帧，计入错误且不刷新有效帧时间 |
+
+TCP 连接状态与上表分开。接收率按所有合法帧计算，应用率按驱动器接受的新网络目标计算。Unity 固定步长 20 ms。驱动器按关节名从 `_joint` 映射到 `_link`，绑定左右腿各 6、腰 1、左右臂各 7。关闭碰撞、重力和关节摩擦，根节点固定。网络位姿已是 Unity 世界坐标，底座直接使用 TeleportRoot。关节以弧度插值，写入 xDrive 时转为度。
+
+模型在等待首帧和首次对齐时可见。首次对齐保留 0.5 秒内的最新 TCP 帧，首次姿态直接定位。10 Hz 连续输出默认插值 80 ms，可在 60 至 100 ms 调整。高频文件帧缩短插值，恢复和新一轮默认过渡 200 ms，可在 150 至 250 ms 调整。超过 1.5 米的跳变会短暂隐藏渲染器并直接重定位。来源在 None、Network、LocalPlayback 和 Holding 之间切换。
+
+本地文件才需要由 Z 朝上转换到 Unity 的 Y 朝上。时间基准为 `(frame_index - firstFrameIndex) / fallbackFrameRate`，默认 30 FPS。本地模式下 TCP 继续解析和统计，网络目标不排队。停止或完成后释放帧数组，保持末姿态，点击“返回实时”后只接受新帧。可选 TextAsset 未绑定时不加载本地文件。
+
+## 人体追踪和锚点恢复
+
+`LabAnchorAlignment` 发布 AlignmentState、LastError、LastSuccessfulLocateTime 和 StateChanged。每 0.5 秒刷新定位，查询受单飞限制和生命周期代次保护。过期查询结果会释放句柄。头显定位或地面追踪失效时撤销 `LabTrackingSpace`，停止姿态更新和人体发送。失去对齐超过 2.5 秒或主动重新标定时隐藏渲染器。恢复对齐后立即显示模型，只接受恢复后的新帧。X+A 重标定入口、Y 取消及废弃锚点清理由原有流程处理。
+
+`PXR_MotionTracking` 以全身模式启动，启动失败间隔 2 秒重试。仅发送 BT_VALID 的 24 关节完整帧，位置、旋转和各速度向量在发送前转换到实验室坐标。PBS3 沿用 26 字节分片头和 92 字节关节，每片 12 关节、1130 字节。两片均发送成功才更新发送时间和帧率。UDP 发送成功只说明本地 socket 接受了数据，服务端最近有效人体输入的年龄和代次由 HTTP 另行提供。
+
+`TrackingSpaceEpoch` 使用独立键 `KuavoCon.PBS3.LastTrackingSpaceEpoch`。以 2020-01-01 UTC 后的秒数为种子，用 64 位中间值取上次值加一、当前种子和 1 的最大值，立即保存。时钟回拨仍递增，超出正 int32 或保存抛错时暂停发送并限频重试。应用启动、重新进入主场景、XR 原点变化、已发帧后锚点失效、暂停恢复均将 epoch 标记为待更新，下一有效帧发送前只分配一次并从第 0 帧开始。普通定位刷新不会分配新代次。
+
+[静态检查和 Windows 构建步骤](../README_ZH.md) 覆盖场景、依赖和 Android Player 脚本。PICO 真机仍需验证追踪器、空间配准和交互时延。

@@ -45,3 +45,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   font: {fileID: 11400000, guid: 20abc89ea6ef3704f86aad61c3d52bb6, type: 2}
+  pointerMaterial: {fileID: 2100000, guid: f2cf73f092044503b46b7bd9147b3c92, type: 2}
+  leftControllerPrefab: {fileID: 2673240740586844490, guid: d792b21ba2f3e6e4ba026384d6d6536f, type: 3}
+  rightControllerPrefab: {fileID: 2281696399307846454, guid: 94f7925a0585b274fbc5fe6b8f9b1f4e, type: 3}

@@ -1,19 +1,12 @@
 using System;
-using System.Collections.Generic;
 using Newtonsoft.Json;
 using UnityEngine;
 
-/// <summary>Plays recorded S53 poses locally, without a TCP connection.</summary>
+[RequireComponent(typeof(S53PoseDriver)), DisallowMultipleComponent]
 public sealed class S53JsonMotionPlayer : MonoBehaviour
 {
-    public static readonly string[] JointNames =
-    {
-        "leg_l1_joint", "leg_l2_joint", "leg_l3_joint", "leg_l4_joint", "leg_l5_joint", "leg_l6_joint",
-        "leg_r1_joint", "leg_r2_joint", "leg_r3_joint", "leg_r4_joint", "leg_r5_joint", "leg_r6_joint",
-        "waist_yaw_joint",
-        "zarm_l1_joint", "zarm_l2_joint", "zarm_l3_joint", "zarm_l4_joint", "zarm_l5_joint", "zarm_l6_joint", "zarm_l7_joint",
-        "zarm_r1_joint", "zarm_r2_joint", "zarm_r3_joint", "zarm_r4_joint", "zarm_r5_joint", "zarm_r6_joint", "zarm_r7_joint"
-    };
+    public static readonly string[] JointNames = S53PoseDriver.JointNames;
+    public event Action PlaybackCompleted;
 
     [Serializable]
     public sealed class Frame
@@ -29,16 +22,18 @@ public sealed class S53JsonMotionPlayer : MonoBehaviour
     }
 
     private Frame[] frames;
-    private ArticulationBody rootBody;
-    private readonly ArticulationBody[] joints = new ArticulationBody[27];
+    private S53PoseDriver driver;
+    private readonly float[] angles = new float[27];
     private double elapsed;
     private int frameCursor;
 
     public int FrameCount => frames == null ? 0 : frames.Length;
     public double Duration => FrameCount == 0 ? 0 : frames[frames.Length - 1].Time;
-    public bool IsPlaying => frames != null && elapsed < Duration;
+    public bool IsPlaying { get; private set; }
 
-    public static Frame[] Parse(string json, float fallbackFrameRate)
+    private void Awake() => driver = GetComponent<S53PoseDriver>();
+
+    public static Frame[] Parse(string json, float fallbackFrameRate = 30f)
     {
         if (float.IsNaN(fallbackFrameRate) || float.IsInfinity(fallbackFrameRate) || fallbackFrameRate <= 0)
             throw new ArgumentException("播放帧率必须大于 0。");
@@ -47,6 +42,7 @@ public sealed class S53JsonMotionPlayer : MonoBehaviour
         if (result == null || result.Length == 0)
             throw new FormatException("动作 JSON 没有位姿帧。");
 
+        int firstFrameIndex = result[0]?.frame_index ?? 0;
         for (int i = 0; i < result.Length; i++)
         {
             Frame frame = result[i];
@@ -55,10 +51,10 @@ public sealed class S53JsonMotionPlayer : MonoBehaviour
             ValidateValues(frame.root_pos, 3, i, "root_pos");
             ValidateValues(frame.root_quat_xyzw, 4, i, "root_quat_xyzw");
             ValidateValues(frame.joint_pos, 27, i, "joint_pos");
-            if (!frame.frame_index.HasValue)
-                throw new FormatException("第 " + i + " 帧缺少 frame_index。");
+            if (!frame.frame_index.HasValue || frame.frame_index.Value < 0)
+                throw new FormatException("第 " + i + " 帧需要非负 frame_index。");
 
-            frame.Time = (double)frame.frame_index.Value / fallbackFrameRate;
+            frame.Time = ((double)frame.frame_index.Value - firstFrameIndex) / fallbackFrameRate;
             if (double.IsNaN(frame.Time) || double.IsInfinity(frame.Time) || frame.Time < 0
                 || (i > 0 && frame.Time <= result[i - 1].Time))
                 throw new FormatException("第 " + i + " 帧的时间必须严格递增。");
@@ -86,74 +82,62 @@ public sealed class S53JsonMotionPlayer : MonoBehaviour
 
     public void Play(Frame[] motion)
     {
-        var byName = new Dictionary<string, ArticulationBody>(StringComparer.Ordinal);
-        // The imported prefab already contains the URDF link names and physics
-        // joints. The importer assembly itself is unavailable in Android builds.
-        foreach (ArticulationBody body in GetComponentsInChildren<ArticulationBody>())
+        if (!isActiveAndEnabled || !driver.ModelReady)
+            throw new InvalidOperationException("S53 模型未就绪。");
+        if (motion == null || motion.Length == 0) throw new ArgumentException("动作没有位姿帧。");
+        for (int i = 0; i < motion.Length; ++i)
         {
-            if (body.dofCount == 1)
-                byName.Add(body.name, body);
+            Frame sample = motion[i];
+            if (sample == null || double.IsNaN(sample.Time) || double.IsInfinity(sample.Time) ||
+                (i == 0 ? sample.Time != 0 : sample.Time <= motion[i - 1].Time) ||
+                !S53PoseDriver.ValidPose(sample.Position, sample.Rotation, sample.joint_pos))
+                throw new FormatException("无效的 S53 位姿帧 " + i);
         }
-        for (int i = 0; i < JointNames.Length; i++)
-        {
-            string linkName = JointNames[i].Replace("_joint", "_link");
-            if (!byName.TryGetValue(linkName, out joints[i]))
-                throw new InvalidOperationException("S53 模型缺少可驱动关节：" + JointNames[i]);
-        }
-
-        foreach (ArticulationBody body in GetComponentsInChildren<ArticulationBody>())
-        {
-            if (body.isRoot)
-                rootBody = body;
-            body.useGravity = false;
-            body.jointFriction = 0;
-        }
-        if (rootBody == null)
-            throw new InvalidOperationException("S53 模型缺少底座。");
-
-        // Recorded poses are a visualization: contacts must not push the model away.
-        foreach (Collider collider in GetComponentsInChildren<Collider>())
-            collider.enabled = false;
-        rootBody.immovable = true;
-
         frames = motion;
         elapsed = 0;
         frameCursor = 0;
-        ApplyPose(0);
-        Debug.Log("S53 本地动作已加载：" + FrameCount + " 帧，" + Duration.ToString("0.00") + " 秒。", this);
+        IsPlaying = true;
+        driver.BeginLocalPlayback();
+        SampleAndSubmit();
     }
+
+    public void StopPlayback()
+    {
+        if (!IsPlaying) return;
+        IsPlaying = false;
+        driver.EndLocalPlayback();
+        frames = null;
+    }
+
+    public void ReturnToLive()
+    {
+        StopPlayback();
+        driver.ReturnToLive();
+    }
+
+    private void OnDisable() => StopPlayback();
 
     private void FixedUpdate()
     {
-        if (frames == null)
-            return;
+        if (!IsPlaying || !driver.AlignmentReady) return;
         elapsed = Math.Min(elapsed + Time.fixedDeltaTime, Duration);
-        ApplyPose(elapsed);
+        SampleAndSubmit();
     }
 
-    private void ApplyPose(double time)
+    private void SampleAndSubmit()
     {
-        while (frameCursor + 1 < frames.Length && frames[frameCursor + 1].Time <= time)
+        while (frameCursor + 1 < frames.Length && frames[frameCursor + 1].Time <= elapsed)
             frameCursor++;
         Frame a = frames[frameCursor];
         Frame b = frames[Math.Min(frameCursor + 1, frames.Length - 1)];
-        float blend = b.Time > a.Time ? Mathf.Clamp01((float)((time - a.Time) / (b.Time - a.Time))) : 0;
-        for (int i = 0; i < joints.Length; i++)
+        float blend = b.Time > a.Time ? Mathf.Clamp01((float)((elapsed - a.Time) / (b.Time - a.Time))) : 0;
+        for (int i = 0; i < angles.Length; i++)
+            angles[i] = Mathf.Lerp(a.joint_pos[i], b.joint_pos[i], blend);
+        if (driver.SubmitLocal(Vector3.Lerp(a.Position, b.Position, blend),
+                               Quaternion.Slerp(a.Rotation, b.Rotation, blend), angles) && elapsed >= Duration)
         {
-            float angle = Mathf.Lerp(a.joint_pos[i], b.joint_pos[i], blend);
-            ArticulationDrive drive = joints[i].xDrive;
-            drive.target = angle * Mathf.Rad2Deg;
-            drive.targetVelocity = 0;
-            joints[i].xDrive = drive;
-            joints[i].jointPosition = new ArticulationReducedSpace(angle);
-            joints[i].jointVelocity = new ArticulationReducedSpace(0);
+            StopPlayback();
+            PlaybackCompleted?.Invoke();
         }
-
-        Vector3 position = Vector3.Lerp(a.Position, b.Position, blend);
-        Quaternion rotation = Quaternion.Slerp(a.Rotation, b.Rotation, blend);
-        // These are world poses after coordinate conversion, with no camera offset.
-        rootBody.TeleportRoot(position, rotation);
-        rootBody.velocity = Vector3.zero;
-        rootBody.angularVelocity = Vector3.zero;
     }
 }

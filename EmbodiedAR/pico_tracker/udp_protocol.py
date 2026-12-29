@@ -132,7 +132,7 @@ class PicoFrameAssembler:
         self.fragment_ttl_seconds = fragment_ttl_seconds
         self._pending: dict[tuple[int, int], dict] = {}
         self.tracking_space_epoch: int | None = None
-        self._seen_epochs: set[int] = set()
+        self._last_frame_index: int | None = None
         self.requires_recalibration = False
         self.dropped_frames = 0
 
@@ -145,25 +145,30 @@ class PicoFrameAssembler:
         epoch = packet.get("tracking_space_epoch")
         if epoch is None:
             raise ValueError("Pico frame has no tracking_space_epoch; PBS3/epoch-aware JSON is required")
-        if self.tracking_space_epoch is None:
-            self.tracking_space_epoch = epoch
-            self._seen_epochs.add(epoch)
-        elif epoch != self.tracking_space_epoch:
-            # A delayed fragment from an old tracking space must not make the
-            # receiver switch back after a newer epoch has been observed.
-            if epoch in self._seen_epochs:
-                raise ValueError(f"stale tracking_space_epoch={epoch}")
-            self._pending.clear()
-            self.tracking_space_epoch = epoch
-            self._seen_epochs.add(epoch)
-            self.requires_recalibration = True
-        if packet["complete"]:
-            return PicoSkeletonFrame.from_joints(
-                packet["frame_index"], packet["timestamp_utc_ticks"], epoch, packet["joints"]
-            )
-
         frame_index = packet["frame_index"]
+        if self.tracking_space_epoch is not None:
+            if epoch < self.tracking_space_epoch:
+                raise ValueError(f"stale tracking_space_epoch={epoch}")
+            if epoch == self.tracking_space_epoch and frame_index <= self._last_frame_index:
+                raise ValueError(f"stale frame_index={frame_index}")
+
         key = (epoch, frame_index)
+        joints = packet["joints"] if packet["complete"] else self._add_fragment(key, packet)
+        if joints is None:
+            return None
+
+        # Commit only after validation. A partial or malformed new space must
+        # leave the current conversion and its in-flight frames usable.
+        frame = PicoSkeletonFrame.from_joints(frame_index, packet["timestamp_utc_ticks"], epoch, joints)
+        if self.tracking_space_epoch is not None and epoch != self.tracking_space_epoch:
+            self.requires_recalibration = True
+        self.tracking_space_epoch, self._last_frame_index = key
+        for pending in list(self._pending):
+            if pending <= key:
+                del self._pending[pending]
+        return frame
+
+    def _add_fragment(self, key: tuple[int, int], packet: dict) -> list[dict] | None:
         state = self._pending.get(key)
         if state is None:
             state = {
@@ -188,7 +193,7 @@ class PicoFrameAssembler:
         for index in range(state["fragment_count"]):
             joints.extend(state["chunks"][index])
         del self._pending[key]
-        return PicoSkeletonFrame.from_joints(frame_index, state["timestamp_utc_ticks"], epoch, joints)
+        return joints
 
     def _discard_expired(self) -> None:
         deadline = time.monotonic() - self.fragment_ttl_seconds

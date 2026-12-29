@@ -1,0 +1,7 @@
+-r requirements.txt
+joblib==1.4.2
+einops==0.8.1
+yacs==0.1.8
+diffusers==0.36.0
+transformers==4.46.3
+trimesh==4.12.2

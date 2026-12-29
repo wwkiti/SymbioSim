@@ -125,19 +125,27 @@ def make_mock_return_chr():
 class RobotLinkTransformExporter:
     def __init__(self, urdf_path=URDF_PATH):
         resolved_urdf_path = load_urdf_with_resolved_meshes(urdf_path)
-        self._urdf = yourdfpy.URDF.load(
-            resolved_urdf_path,
-            build_scene_graph=True,
-            load_meshes=False,
-            filename_handler=partial(
-                yourdfpy.filename_handler_magic,
-                dir=resolved_urdf_path.parent,
-            ),
-        )
+        try:
+            self._urdf = yourdfpy.URDF.load(
+                resolved_urdf_path,
+                build_scene_graph=True,
+                load_meshes=False,
+                filename_handler=partial(
+                    yourdfpy.filename_handler_magic,
+                    dir=resolved_urdf_path.parent,
+                ),
+            )
+        finally:
+            resolved_urdf_path.unlink()
         self._link_names = list(self._urdf.link_map.keys())
         self._parent_map = {link_name: None for link_name in self._link_names}
         for joint in self._urdf.joint_map.values():
             self._parent_map[joint.child] = joint.parent
+
+    @property
+    def joint_map(self):
+        """Origins, axes and limits of the model used for forward kinematics."""
+        return self._urdf.joint_map
 
     def export(self, return_chr):
         root_pos, root_quat_wxyz, dof = parse_return_chr(return_chr)

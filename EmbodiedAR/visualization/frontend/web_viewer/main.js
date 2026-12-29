@@ -5,6 +5,9 @@ import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { createHumanMeshUpdater } from "./human-mesh.js";
 
 const canvas = document.getElementById("scene");
+const multiViewToggle = document.getElementById("multi-view-toggle");
+let views = null;
+let previewController = null;
 const statusEl = document.getElementById("status");
 const systemStatusEl = document.getElementById("system-status");
 const errorMessageEl = document.getElementById("error-message");
@@ -29,6 +32,10 @@ const recordingsRefreshBtn = document.getElementById("recordings-refresh");
 const recordingDeleteBtn = document.getElementById("recording-delete");
 const playbackLoadBtn = document.getElementById("playback-load");
 const s53MotionLoadBtn = document.getElementById("s53-motion-load");
+const s53MotionUnloadBtn = document.getElementById("s53-motion-unload");
+let inference = null;
+let inferenceError = "";
+let lastInferenceDisplay = "";
 const s53MotionSelect = document.getElementById("s53-motion-select");
 const s53MotionToggleBtn = document.getElementById("s53-motion-toggle");
 const s53MotionPlayIcon = s53MotionToggleBtn?.querySelector('[data-motion-icon="play"]');
@@ -118,11 +125,13 @@ scene.background = new THREE.Color(0xe5f4ff);
 // Load Spark only when a splat scene is selected so mesh scenes can be viewed
 // without access to the external Spark module.
 let sparkModulePromise = null;
+let sparkSurface = null;
 const splatSceneObjects = new WeakSet();
 function loadSparkModule() {
   if (!sparkModulePromise) {
     sparkModulePromise = import("@sparkjsdev/spark").then((spark) => {
-      scene.add(new spark.SparkRenderer({ renderer }));
+      sparkSurface = new spark.SparkRenderer({ renderer });
+      scene.add(sparkSurface);
       return spark;
     }).catch((error) => {
       sparkModulePromise = null;
@@ -142,6 +151,8 @@ camera.up.set(0, 0, 1);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 1.0);
 controls.enableDamping = true;
+const freePosition = camera.position.clone();
+const freeTarget = controls.target.clone();
 
 scene.add(new THREE.AmbientLight(0xffffff, 0.8));
 const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
@@ -427,6 +438,7 @@ function resize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  views?.resize();
 }
 window.addEventListener("resize", resize);
 
@@ -567,6 +579,7 @@ function getViewPose(state, targetName) {
     }
 
     const forward = getSmplForwardDirection(state);
+    if (!forward) return null;
     const joints = getSmplJoints(state);
     let eyePosition;
     if (joints) {
@@ -587,7 +600,57 @@ function getViewPose(state, targetName) {
   return null;
 }
 
+function updateViewPoses(state) {
+  for (const id of ["robot", "smpl"]) views.pose(id, getViewPose(state, id), SUBJECT_VIEW_FOV);
+  if (!views.select(activeViewTarget ?? "free")) clearCameraViewLock();
+}
+
+async function toggleMultiView() {
+  multiViewToggle.disabled = true;
+  try {
+    if (!views) {
+      if (!previewController) {
+        const { createViews } = await import("./multi-view.js");
+        previewController = createViews(renderer, scene, camera, applyCameraView);
+      }
+      if (activeViewTarget) {
+        camera.position.copy(freePosition);
+        controls.target.copy(freeTarget);
+        camera.fov = DEFAULT_CAMERA_FOV;
+        camera.updateProjectionMatrix();
+        controls.update();
+      }
+      views = previewController;
+      views.show();
+      updateViewPoses(latestState);
+      controls.enabled = !activeViewTarget;
+    } else {
+      views.hide();
+      views = null;
+      resize();
+      controls.enabled = true;
+      if (activeViewTarget) {
+        const selected = activeViewTarget;
+        activeViewTarget = null;
+        applyCameraView(selected);
+      }
+    }
+    multiViewToggle.setAttribute("aria-pressed", String(!!views));
+  } catch (error) {
+    console.error("[web-viewer] Failed to switch views", error);
+    statusEl.textContent = "当前无法切换三屏视图";
+  } finally {
+    multiViewToggle.disabled = false;
+  }
+}
+
 function applyCameraView(targetName) {
+  if (views && views.select(targetName ?? "free")) {
+    activeViewTarget = targetName;
+    controls.enabled = !targetName;
+    updateCameraButtons();
+    return;
+  }
   const viewPose = getViewPose(latestState, targetName);
   if (!viewPose) {
     const targetLabel = targetName === "robot" ? "机器人" : targetName === "smpl" ? "SMPL 人体" : targetName;
@@ -595,6 +658,10 @@ function applyCameraView(targetName) {
     return;
   }
 
+  if (!activeViewTarget) {
+    freePosition.copy(camera.position);
+    freeTarget.copy(controls.target);
+  }
   activeViewTarget = targetName;
   updateCameraButtons();
   camera.fov = SUBJECT_VIEW_FOV;
@@ -611,6 +678,7 @@ function updateCameraButtons() {
 }
 
 function clearCameraViewLock() {
+  if (views) return applyCameraView(null);
   activeViewTarget = null;
   updateCameraButtons();
   camera.fov = DEFAULT_CAMERA_FOV;
@@ -724,6 +792,7 @@ function updateRobotMeshes(robotState) {
 
 function updateScene(state) {
   latestState = state;
+  if (!s53MotionActionPending && state.inference) inference = state.inference;
   if (!s53MotionActionPending && state.robot_motion) s53MotionStatus = state.robot_motion;
   if (focusS53MotionPending && state.robot?.source === "s53_motion" && state.robot?.root?.position) {
     focusS53MotionPending = false;
@@ -736,7 +805,8 @@ function updateScene(state) {
   const systemStatus = state.system_status ?? "DISCONNECTED";
   const errorMessage = state.error_message ?? "";
 
-  const activeViewPose = getViewPose(state, activeViewTarget);
+  if (views) updateViewPoses(state);
+  const activeViewPose = !views && getViewPose(state, activeViewTarget);
   if (activeViewPose) {
     camera.fov = SUBJECT_VIEW_FOV;
     camera.updateProjectionMatrix();
@@ -748,7 +818,8 @@ function updateScene(state) {
 
   updateHumanMesh(state.human);
 
-  systemStatusEl.textContent = formatSystemStatus(systemStatus);
+  const inferring = inference?.active && !s53MotionStatus?.loaded && playbackStatus?.mode !== "playback";
+  systemStatusEl.textContent = inferring ? `实时推理 · ${inference.action}` : formatSystemStatus(systemStatus);
   if (deviceStatusEl) {
     const components = state.components ?? {};
     const componentLines = [
@@ -760,7 +831,7 @@ function updateScene(state) {
     deviceStatusEl.textContent = `${componentLines.join("\n")}\n${formatRuntimeStatus(state.runtime)}`;
   }
   errorMessageEl.textContent = errorMessage ? formatBackendError(errorMessage) : "-";
-  updateSystemStatusVisual(systemStatus, errorMessage);
+  updateSystemStatusVisual(inferring ? "RUNNING" : systemStatus, errorMessage);
   updateControlState(systemStatus);
 }
 
@@ -795,6 +866,14 @@ function updateS53MotionControls() {
   const blocked = s53MotionActionPending || playbackStatus?.mode === "playback";
   if (s53MotionSelect) s53MotionSelect.disabled = blocked || s53MotionsLoading || !s53MotionSelect.value;
   if (s53MotionLoadBtn) s53MotionLoadBtn.disabled = blocked || s53MotionsLoading || s53MotionStatus === null || !s53MotionSelect?.value;
+  if (s53MotionUnloadBtn) s53MotionUnloadBtn.disabled = blocked || !loaded;
+  const detail = { actions: [], ...inference, pending: s53MotionActionPending, fileLoaded: loaded,
+    playback: playbackStatus?.mode === "playback", error: inferenceError || inference?.error };
+  const display = JSON.stringify(detail);
+  if (display !== lastInferenceDisplay) {
+    lastInferenceDisplay = display;
+    window.dispatchEvent(new CustomEvent("embodiedar:inference", { detail }));
+  }
   if (s53MotionToggleBtn) {
     s53MotionToggleBtn.disabled = blocked || !loaded;
     const label = playing ? "暂停动作" : "播放动作";
@@ -835,7 +914,7 @@ function updateS53MotionControls() {
   window.dispatchEvent(new Event("embodiedar:controls"));
 }
 
-async function performS53MotionAction(operation, payload = {}) {
+async function performS53MotionAction(operation, payload = {}, infer = false) {
   if (s53MotionActionPending) return null;
   s53MotionActionPending = true;
   s53MotionRequestId += 1;
@@ -843,12 +922,16 @@ async function performS53MotionAction(operation, payload = {}) {
   if (operation === "load" && label) label.textContent = "正在加载…";
   updateS53MotionControls();
   try {
-    const data = await apiJson(`/api/robot-motion/${operation}`, "POST", payload);
-    s53MotionStatus = data.robot_motion;
-    setS53MotionMessage("");
+    const data = await apiJson(`/api/${infer ? "inference" : "robot-motion"}/${operation}`, "POST", payload);
+    if (data.inference) inference = data.inference;
+    if (data.robot_motion) s53MotionStatus = data.robot_motion;
+    if (infer) inferenceError = "";
+    if (!s53MotionStatus?.loaded) focusS53MotionPending = focusS53MotionOnPlay = false;
+    if (!infer || !s53MotionStatus?.loaded) setS53MotionMessage("");
     return data;
   } catch (error) {
-    setS53MotionMessage(formatRequestError(error.message), true);
+    if (infer) inferenceError = formatRequestError(error.message);
+    else setS53MotionMessage(formatRequestError(error.message), true);
     return null;
   } finally {
     s53MotionActionPending = false;
@@ -1271,7 +1354,10 @@ async function pollState() {
       throw new Error(`HTTP ${res.status}`);
     }
     const state = await res.json();
-    if (motionRequestId !== s53MotionRequestId) state.robot_motion = s53MotionStatus;
+    if (motionRequestId !== s53MotionRequestId) {
+      state.robot_motion = s53MotionStatus;
+      state.inference = inference;
+    }
     updateScene(state);
   } catch (err) {
     console.error("[web-viewer] pollState failed", err);
@@ -1292,6 +1378,10 @@ async function pollState() {
 
 connectDevicesBtn.addEventListener("click", () => postAction("/api/connect_devices"));
 stopBtn.addEventListener("click", () => postAction("/api/stop"));
+window.addEventListener("embodiedar:infer", ({ detail }) => {
+  performS53MotionAction(detail.operation, detail.payload, true);
+});
+s53MotionUnloadBtn?.addEventListener("click", () => performS53MotionAction("unload"));
 s53MotionSelect?.addEventListener("change", () => {
   s53MotionSelect.title = s53MotionSelect.value;
   updateS53MotionControls();
@@ -1406,6 +1496,11 @@ if (recordingPlaybackUiEnabled) {
     }
   });
 }
+if (multiViewToggle) {
+  multiViewToggle.addEventListener("click", toggleMultiView);
+  multiViewToggle.disabled = false;
+  if (new URLSearchParams(location.search).get("views") === "3") toggleMultiView();
+}
 if (freeViewBtn) {
   freeViewBtn.addEventListener("click", () => clearCameraViewLock());
 }
@@ -1440,7 +1535,9 @@ if (recordingPlaybackUiEnabled) {
 
 function animate() {
   controls.update();
-  renderer.render(scene, camera);
+  if (sparkSurface) sparkSurface.visible = registeredSceneGroup.visible && splatSceneObjects.has(registeredSceneObject);
+  if (views) views.render(sparkSurface?.visible ? sparkSurface : null);
+  else renderer.render(scene, camera);
   requestAnimationFrame(animate);
 }
 

@@ -33,7 +33,9 @@ namespace PicoBodyStream
         public JointPacket[] joints;
     }
 
-    /// <summary>Attach this component to one empty GameObject in the scene.</summary>
+    public enum BodyStreamState { Stopped, Starting, WaitingForAnchor, WaitingForCalibration, Invalid, Valid, Error }
+
+    [DisallowMultipleComponent]
     public sealed class BodyTrackingUdpStreamer : MonoBehaviour
     {
         [Header("PICO body tracking")]
@@ -42,7 +44,7 @@ namespace PicoBodyStream
         public bool simulateInEditor = true;
 
         [Header("UDP destination")]
-        public string targetIp = "192.168.1.100";
+        public string targetIp = "192.168.31.230";
         public int targetPort = 10086;
         [Range(1, 120)] public int sendRate = 60;
         public bool sendJson = false;
@@ -57,144 +59,226 @@ namespace PicoBodyStream
         private int frame;
         private float nextSend;
         private float nextStatusLog;
-        private float nextPoseLog;
-        private float nextAlignmentLog;
-        private int trackingSpaceEpoch = 1;
-        private bool trackingOriginMonitoring;
+        private float retryAt;
+        private float nextSocketRetry;
+        private float rateStart;
+        private int successfulFrames;
+        private bool paused;
+        private bool calibrationRequested;
+        private float inactiveSince = -1;
+        private bool epochChangePending = true;
+        private bool sentAlignedFrame;
+        private bool Simulated => Application.isEditor && simulateInEditor;
+        public BodyStreamState TrackingState { get; private set; }
+        public float LastSuccessfulSendTime { get; private set; } = -1f;
+        public float SentFramesPerSecond { get; private set; }
+        public int CurrentEpoch { get; private set; }
+
         private bool hasTrackingOriginMode;
         private TrackingOriginModeFlags lastTrackingOriginMode;
         private readonly List<XRInputSubsystem> inputSubsystems = new List<XRInputSubsystem>();
-        private bool sentAlignedFrame;
-        private bool alignmentWasAvailable;
 
         private const int FragmentMagic = 0x50425333; // PBS3
         private const int MaxUdpPayload = 1200;
         private const int FragmentHeaderSize = 26; // <IiqiHHH
         private const int JointPayloadSize = 92; // <iid3f4f12f
 
-        private void Start()
+        public void ConfigureEndpoint(string ip, int port)
         {
-            // Older scenes may have serialized the pre-BodyJointSet value 0.
-            // It is not a valid BodyJointSet and makes the PICO runtime return
-            // only the first 16 joints on some firmware versions.
-            if (jointSet != BodyJointSet.BODY_JOINT_SET_BODY_START_WITHOUT_ARM &&
-                jointSet != BodyJointSet.BODY_JOINT_SET_BODY_FULL_START)
-            {
-                Debug.LogWarning("[PicoBodyStream] Invalid joint set " + (int)jointSet +
-                    "; using BODY_JOINT_SET_BODY_FULL_START (24 joints).");
-                jointSet = BodyJointSet.BODY_JOINT_SET_BODY_FULL_START;
-            }
+            if (!IPAddress.TryParse(ip, out var address) || address.AddressFamily != AddressFamily.InterNetwork ||
+                port < 1 || port > 65535) throw new ArgumentException("Invalid UDP endpoint.");
+            if (targetIp == ip && targetPort == port) return;
+            targetIp = ip;
+            targetPort = port;
+            LastSuccessfulSendTime = -1f;
+            SentFramesPerSecond = successfulFrames = 0;
+            rateStart = Time.unscaledTime;
+            nextSocketRetry = 0;
+            if (udp != null) RebuildUdpClient();
+        }
 
+        private void RebuildUdpClient()
+        {
+            udp?.Close();
+            udp = null;
             try
             {
                 endpoint = new IPEndPoint(IPAddress.Parse(targetIp), targetPort);
                 udp = new UdpClient();
                 udp.Client.SendTimeout = 100;
             }
-            catch (Exception e)
-            {
-                Debug.LogError("[PicoBodyStream] UDP configuration failed: " + e.Message);
-                enabled = false;
-                return;
-            }
+            catch (Exception e) { SocketFailed(e); }
+        }
 
-            if (Application.isEditor && simulateInEditor)
+        private void SocketFailed(Exception error)
+        {
+            udp?.Close();
+            udp = null;
+            nextSocketRetry = Time.unscaledTime + 2f;
+            ReportError(error.Message);
+        }
+
+        private void ReportError(string message)
+        {
+            TrackingState = BodyStreamState.Error;
+            if (!logStatus || Time.unscaledTime < nextStatusLog) return;
+            nextStatusLog = Time.unscaledTime + 5f;
+            Debug.LogWarning("[PicoBodyStream] " + message);
+        }
+
+        private void OnEnable()
+        {
+            LabTrackingSpace.Invalidated += OnAlignmentLost;
+            epochChangePending = true;
+            rateStart = Time.unscaledTime;
+            retryAt = nextSocketRetry = nextSend = 0;
+        }
+
+        private void OnAlignmentLost()
+        {
+            if (sentAlignedFrame) epochChangePending = true;
+        }
+
+        private bool TryStartTracking()
+        {
+            if (trackingStarted) return true;
+            if (Time.unscaledTime < retryAt) return false;
+            retryAt = Time.unscaledTime + 2f;
+            TrackingState = BodyStreamState.Starting;
+            if (Simulated)
             {
                 trackingStarted = true;
-                Debug.Log("[PicoBodyStream] Editor simulation enabled.");
-                return;
+                return true;
             }
-
-            BeginTrackingSpaceMonitoring();
-
-            bodyData = new BodyTrackingData
+            try
             {
-                roleDatas = new BodyTrackingRoleData[(int)BodyTrackerRole.ROLE_NUM]
-            };
-            if (startCalibrationApp)
-                PXR_MotionTracking.StartMotionTrackerCalibApp();
-
-            var boneLength = new BodyTrackingBoneLength();
-            int result = PXR_MotionTracking.StartBodyTracking(jointSet, boneLength);
-            trackingStarted = result == 0;
-            Debug.Log((trackingStarted ? "[PicoBodyStream] Body tracking started." :
-                "[PicoBodyStream] Body tracking unavailable, result=" + result));
+                bool supported = false;
+                if (PXR_MotionTracking.GetBodyTrackingSupported(ref supported) != 0 || !supported)
+                {
+                    ReportError("Body tracking unavailable. Retrying.");
+                    return false;
+                }
+                if (startCalibrationApp && !calibrationRequested)
+                {
+                    calibrationRequested = true;
+                    PXR_MotionTracking.StartMotionTrackerCalibApp();
+                }
+                // Older scenes may still serialize an obsolete joint set.
+                jointSet = BodyJointSet.BODY_JOINT_SET_BODY_FULL_START;
+                bodyData = new BodyTrackingData
+                {
+                    roleDatas = new BodyTrackingRoleData[(int)BodyTrackerRole.ROLE_NUM]
+                };
+                int result = PXR_MotionTracking.StartBodyTracking(jointSet, new BodyTrackingBoneLength());
+                trackingStarted = result == 0;
+                if (!trackingStarted) ReportError("StartBodyTracking failed: " + result);
+            }
+            catch (Exception e) { ReportError(e.Message); }
+            return trackingStarted;
         }
 
         private void Update()
         {
-            if (!trackingStarted || Time.unscaledTime < nextSend) return;
-            if (!(Application.isEditor && simulateInEditor)) RefreshTrackingSpaceState();
-            nextSend = Time.unscaledTime + 1f / Mathf.Max(1, sendRate);
-
-            if (Application.isEditor && simulateInEditor)
+            if (paused) return;
+            float now = Time.unscaledTime;
+            if (now - rateStart >= 1f)
             {
-                Send(MakeSimulatedFrame());
+                SentFramesPerSecond = successfulFrames / (now - rateStart);
+                successfulFrames = 0;
+                rateStart = now;
+            }
+            if (now < nextSend) return;
+            float interval = 1f / Mathf.Clamp(sendRate, 1, 120);
+            nextSend = Mathf.Max(nextSend + interval, now);
+            if (sendJson)
+            {
+                ReportError("This receiver requires binary PBS3. Disable sendJson.");
                 return;
             }
-
+            if (!Simulated && !RefreshTrackingSpaceState())
+            {
+                LabTrackingSpace.Invalidate();
+                TrackingState = BodyStreamState.WaitingForAnchor;
+                return;
+            }
+            if (!TryStartTracking()) return;
             if (!LabTrackingSpace.TryGetTrackingToLab(out Pose trackingToLab))
             {
-                if (alignmentWasAvailable && sentAlignedFrame)
-                    BumpTrackingSpaceEpoch("Laboratory anchor unavailable");
-                alignmentWasAvailable = false;
-                if (Time.unscaledTime >= nextAlignmentLog)
-                {
-                    nextAlignmentLog = Time.unscaledTime + 5f;
-                    Debug.LogWarning("[PicoBodyStream] Laboratory anchor unavailable; pausing body frames.");
-                }
+                TrackingState = BodyStreamState.WaitingForAnchor;
                 return;
             }
+            if (udp == null && now >= nextSocketRetry) RebuildUdpClient();
+            if (udp == null) return;
 
-            alignmentWasAvailable = true;
-            BodyFramePacket packet = ReadPicoFrame(trackingToLab);
-            if (packet != null)
+            BodyFramePacket packet;
+            try { packet = Simulated ? MakeSimulatedFrame(trackingToLab) : ReadPicoFrame(trackingToLab); }
+            catch (Exception e)
             {
-                Send(packet);
-                sentAlignedFrame = true;
+                RestartTracking(e.Message);
+                return;
             }
+            if (packet == null) return;
+            if (epochChangePending)
+            {
+                try { CurrentEpoch = TrackingSpaceEpoch.Allocate(); }
+                catch (Exception e)
+                {
+                    ReportError("Cannot persist PBS3 epoch: " + e.Message);
+                    nextSend = now + 5f;
+                    return;
+                }
+                epochChangePending = false;
+                sentAlignedFrame = false;
+                frame = 0;
+            }
+            packet.tracking_space_epoch = CurrentEpoch;
+            packet.frame = frame++;
+            if (frame == int.MaxValue) epochChangePending = true;
+            if (!TrySendFrame(packet)) return;
+            sentAlignedFrame = true;
+            LastSuccessfulSendTime = now;
+            successfulFrames++;
+            TrackingState = BodyStreamState.Valid;
+        }
+
+        private void RestartTracking(string reason)
+        {
+            StopTracking();
+            retryAt = Time.unscaledTime + 2f;
+            ReportError(reason);
         }
 
         private BodyFramePacket ReadPicoFrame(Pose trackingToLab)
         {
-            int stateResult = PXR_MotionTracking.GetBodyTrackingState(ref isTracking, ref trackingStatus);
-            bool valid = stateResult == 0 && isTracking &&
-                         trackingStatus.stateCode == BodyTrackingStatusCode.BT_VALID;
-            if (!valid)
+            int result = PXR_MotionTracking.GetBodyTrackingState(ref isTracking, ref trackingStatus);
+            if (result != 0)
             {
-                if (Time.unscaledTime >= nextStatusLog)
-                {
-                    nextStatusLog = Time.unscaledTime + 2f;
-                    Debug.LogWarning("[PicoBodyStream] Body tracking not valid: " +
-                        "stateResult=" + stateResult + ", isTracking=" + isTracking +
-                        ", state=" + trackingStatus.stateCode +
-                        ", message=" + trackingStatus.message);
-                }
+                RestartTracking("GetBodyTrackingState failed: " + result);
                 return null;
             }
-
-            var info = new BodyTrackingGetDataInfo { displayTime = 0 };
-            if (PXR_MotionTracking.GetBodyTrackingData(ref info, ref bodyData) != 0) return null;
-
-            if (bodyData.roleDatas != null && bodyData.roleDatas.Length > 0 &&
-                Time.unscaledTime >= nextPoseLog)
+            if (trackingStatus.stateCode != BodyTrackingStatusCode.BT_VALID &&
+                trackingStatus.message == BodyTrackingMessage.BT_MESSAGE_TRACKER_NOT_CALIBRATED)
             {
-                nextPoseLog = Time.unscaledTime + 2f;
-                var pelvis = bodyData.roleDatas[0];
-                Debug.Log("[PicoBodyStream] Pelvis " +
-                    "globalPos=(" + pelvis.globalPose.PosX + "," +
-                        pelvis.globalPose.PosY + "," + pelvis.globalPose.PosZ + ") " +
-                    "globalRot=(" + pelvis.globalPose.RotQx + "," +
-                        pelvis.globalPose.RotQy + "," + pelvis.globalPose.RotQz + "," +
-                        pelvis.globalPose.RotQw + ") " +
-                    "localPos=(" + pelvis.localPose.PosX + "," +
-                        pelvis.localPose.PosY + "," + pelvis.localPose.PosZ + ") " +
-                    "localRot=(" + pelvis.localPose.RotQx + "," +
-                        pelvis.localPose.RotQy + "," + pelvis.localPose.RotQz + "," +
-                        pelvis.localPose.RotQw + ")");
+                inactiveSince = -1;
+                TrackingState = BodyStreamState.WaitingForCalibration;
+                return null;
             }
-
-            if (bodyData.roleDatas == null) return null;
+            if (!isTracking || trackingStatus.stateCode != BodyTrackingStatusCode.BT_VALID)
+            {
+                TrackingState = BodyStreamState.Invalid;
+                if (isTracking) inactiveSince = -1;
+                else if (inactiveSince < 0) inactiveSince = Time.unscaledTime;
+                else if (Time.unscaledTime - inactiveSince >= 3f) RestartTracking("Tracking service inactive.");
+                return null;
+            }
+            inactiveSince = -1;
+            var info = new BodyTrackingGetDataInfo { displayTime = 0 };
+            if (PXR_MotionTracking.GetBodyTrackingData(ref info, ref bodyData) != 0 ||
+                bodyData.roleDatas == null || bodyData.roleDatas.Length != 24)
+            {
+                RestartTracking("Expected a full 24-joint frame.");
+                return null;
+            }
             var joints = new JointPacket[bodyData.roleDatas.Length];
             unsafe
             {
@@ -217,15 +301,24 @@ namespace PicoBodyStream
                     joint.acceleration = trackingToLab.rotation * joint.acceleration;
                     joint.angularVelocity = trackingToLab.rotation * joint.angularVelocity;
                     joint.angularAcceleration = trackingToLab.rotation * joint.angularAcceleration;
+                    if (!Finite(joint.position) || !Finite(joint.velocity) || !Finite(joint.acceleration) ||
+                        !Finite(joint.angularVelocity) || !Finite(joint.angularAcceleration) ||
+                        double.IsNaN(joint.time) || double.IsInfinity(joint.time) ||
+                        !(Quaternion.Dot(joint.rotation, joint.rotation) > 1e-8f) ||
+                        float.IsInfinity(Quaternion.Dot(joint.rotation, joint.rotation)))
+                    {
+                        TrackingState = BodyStreamState.Invalid;
+                        return null;
+                    }
                     joints[i] = joint;
                 }
             }
-            return new BodyFramePacket { frame = frame++, tracking_space_epoch = trackingSpaceEpoch,
+            return new BodyFramePacket {
                 timestampUtcTicks = DateTime.UtcNow.Ticks,
                 jointCount = joints.Length, joints = joints };
         }
 
-        private BodyFramePacket MakeSimulatedFrame()
+        private BodyFramePacket MakeSimulatedFrame(Pose trackingToLab)
         {
             int count = (int)BodyTrackerRole.ROLE_NUM;
             var joints = new JointPacket[count];
@@ -233,95 +326,51 @@ namespace PicoBodyStream
             {
                 float t = Time.unscaledTime + i * .17f;
                 joints[i] = new JointPacket { role = i, action = 0, time = t,
-                    position = new Vector3(Mathf.Sin(t) * .1f, 1f + i * .01f, Mathf.Cos(t) * .1f),
-                    rotation = Quaternion.identity };
+                    position = trackingToLab.position + trackingToLab.rotation *
+                        new Vector3(Mathf.Sin(t) * .1f, 1f + i * .01f, Mathf.Cos(t) * .1f),
+                    rotation = trackingToLab.rotation };
             }
-            return new BodyFramePacket { frame = frame++, tracking_space_epoch = trackingSpaceEpoch,
+            return new BodyFramePacket {
                 timestampUtcTicks = DateTime.UtcNow.Ticks,
                 jointCount = count, joints = joints };
         }
 
-        private void BeginTrackingSpaceMonitoring()
-        {
-            inputSubsystems.Clear();
-            SubsystemManager.GetInstances(inputSubsystems);
-
-            foreach (var subsystem in inputSubsystems)
-            {
-                if (subsystem == null || !subsystem.running) continue;
-                subsystem.trackingOriginUpdated += OnTrackingOriginUpdated;
-            }
-
-            trackingOriginMonitoring = true;
-        }
+        private static bool Finite(Vector3 v) => !float.IsNaN(v.sqrMagnitude) && !float.IsInfinity(v.sqrMagnitude);
 
         private bool RefreshTrackingSpaceState()
         {
-            if (!trackingOriginMonitoring) BeginTrackingSpaceMonitoring();
-
-            bool hasRunningSubsystem = false;
-            foreach (var subsystem in inputSubsystems)
+            if (!inputSubsystems.Exists(s => s != null && s.running))
             {
-                if (subsystem != null && subsystem.running)
-                {
-                    hasRunningSubsystem = true;
-                    break;
-                }
-            }
-            if (!hasRunningSubsystem)
-            {
-                inputSubsystems.Clear();
+                UnsubscribeOrigins();
                 SubsystemManager.GetInstances(inputSubsystems);
                 foreach (var subsystem in inputSubsystems)
-                {
-                    if (subsystem == null || !subsystem.running) continue;
-                    subsystem.trackingOriginUpdated += OnTrackingOriginUpdated;
-                }
+                    if (subsystem != null) subsystem.trackingOriginUpdated += OnTrackingOriginUpdated;
             }
-
-            bool foundRunningSubsystem = false;
-            bool floorOrigin = false;
             foreach (var subsystem in inputSubsystems)
             {
                 if (subsystem == null || !subsystem.running) continue;
-                foundRunningSubsystem = true;
                 var mode = subsystem.GetTrackingOriginMode();
-                if (mode != TrackingOriginModeFlags.Unknown)
-                {
-                    if (!hasTrackingOriginMode)
-                    {
-                        lastTrackingOriginMode = mode;
-                        hasTrackingOriginMode = true;
-                    }
-                    else if (lastTrackingOriginMode != mode)
-                    {
-                        lastTrackingOriginMode = mode;
-                        LabTrackingSpace.Invalidate();
-                        BumpTrackingSpaceEpoch("Tracking Origin mode changed");
-                        return false;
-                    }
-
-                    if ((mode & TrackingOriginModeFlags.Floor) != 0) floorOrigin = true;
-                }
+                if (hasTrackingOriginMode && mode != lastTrackingOriginMode)
+                    OnTrackingOriginUpdated(subsystem);
+                lastTrackingOriginMode = mode;
+                hasTrackingOriginMode = true;
+                return (mode & TrackingOriginModeFlags.Floor) != 0;
             }
-
-            if (!foundRunningSubsystem || !floorOrigin)
-                return false;
-
-            return true;
+            return false;
         }
 
         private void OnTrackingOriginUpdated(XRInputSubsystem subsystem)
         {
+            epochChangePending = true;
             LabTrackingSpace.Invalidate();
-            BumpTrackingSpaceEpoch("XR tracking origin updated");
         }
 
-        private void BumpTrackingSpaceEpoch(string reason)
+        private void UnsubscribeOrigins()
         {
-            trackingSpaceEpoch = trackingSpaceEpoch == int.MaxValue ? 1 : trackingSpaceEpoch + 1;
-            Debug.LogWarning("[PicoBodyStream] Tracking space epoch changed to " +
-                trackingSpaceEpoch + ": " + reason + ". Waiting for anchor alignment.");
+            foreach (var subsystem in inputSubsystems)
+                if (subsystem != null) subsystem.trackingOriginUpdated -= OnTrackingOriginUpdated;
+            inputSubsystems.Clear();
+            hasTrackingOriginMode = false;
         }
 
         private static JointPacket MakeJoint(BodyTrackerRole role, BodyActionList action,
@@ -335,35 +384,25 @@ namespace PicoBodyStream
                 angularAcceleration = angularAcceleration };
         }
 
-        private void Send(BodyFramePacket packet)
+        private bool TrySendFrame(BodyFramePacket packet)
         {
             try
             {
-                if (sendJson)
+                const int perFragment = (MaxUdpPayload - FragmentHeaderSize) / JointPayloadSize;
+                const int fragments = 2;
+                if (packet.jointCount != fragments * perFragment) return false;
+                for (int i = 0; i < fragments; i++)
                 {
-                    byte[] json = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(packet));
-                    if (json.Length > MaxUdpPayload)
-                        Debug.LogWarning("[PicoBodyStream] JSON packet exceeds MTU; use binary mode for body frames.");
-                    udp.Send(json, json.Length, endpoint);
-                    return;
+                    byte[] bytes = PackFragment(packet, i * perFragment, perFragment, i, fragments);
+                    if (udp.Send(bytes, bytes.Length, endpoint) != bytes.Length)
+                        throw new IOException("Incomplete PBS3 datagram.");
                 }
-
-                SendBinaryFrame(packet);
+                return true;
             }
-            catch (Exception e) { Debug.LogWarning("[PicoBodyStream] UDP send failed: " + e.Message); }
-        }
-
-        private void SendBinaryFrame(BodyFramePacket packet)
-        {
-            int jointsPerFragment = Mathf.Max(1, (MaxUdpPayload - FragmentHeaderSize) / JointPayloadSize);
-            int fragmentCount = Mathf.CeilToInt((float)packet.jointCount / jointsPerFragment);
-
-            for (int fragmentIndex = 0; fragmentIndex < fragmentCount; fragmentIndex++)
+            catch (Exception e)
             {
-                int start = fragmentIndex * jointsPerFragment;
-                int count = Mathf.Min(jointsPerFragment, packet.jointCount - start);
-                byte[] bytes = PackFragment(packet, start, count, fragmentIndex, fragmentCount);
-                udp.Send(bytes, bytes.Length, endpoint);
+                SocketFailed(e);
+                return false;
             }
         }
 
@@ -387,18 +426,6 @@ namespace PicoBodyStream
             }
         }
 
-        private static byte[] Pack(BodyFramePacket packet)
-        {
-            using (var ms = new MemoryStream()) using (var bw = new BinaryWriter(ms))
-            {
-                bw.Write(0x50425331); // PBS1
-                bw.Write(packet.frame); bw.Write(packet.timestampUtcTicks); bw.Write(packet.jointCount);
-                foreach (var j in packet.joints)
-                    WriteJoint(bw, j);
-                return ms.ToArray();
-            }
-        }
-
         private static void WriteJoint(BinaryWriter bw, JointPacket j)
         {
             bw.Write(j.role); bw.Write(j.action); bw.Write(j.time);
@@ -409,17 +436,45 @@ namespace PicoBodyStream
         private static void Write(BinaryWriter bw, Vector3 v) { bw.Write(v.x); bw.Write(v.y); bw.Write(v.z); }
         private static void Write(BinaryWriter bw, Quaternion q) { bw.Write(q.x); bw.Write(q.y); bw.Write(q.z); bw.Write(q.w); }
 
-        private void OnDestroy()
+        private void StopTracking()
         {
-            if (trackingOriginMonitoring)
+            UnsubscribeOrigins();
+            if (trackingStarted && !Simulated)
             {
-                foreach (var subsystem in inputSubsystems)
-                {
-                    if (subsystem != null) subsystem.trackingOriginUpdated -= OnTrackingOriginUpdated;
-                }
+                try { PXR_MotionTracking.StopBodyTracking(); }
+                catch (Exception e) { ReportError(e.Message); }
             }
-            if (trackingStarted && !(Application.isEditor && simulateInEditor)) PXR_MotionTracking.StopBodyTracking();
-            udp?.Close(); udp?.Dispose();
+            inactiveSince = -1;
+            trackingStarted = false;
+            TrackingState = BodyStreamState.Stopped;
+        }
+
+        private void Shutdown()
+        {
+            StopTracking();
+            udp?.Close();
+            udp = null;
+            SentFramesPerSecond = successfulFrames = 0;
+        }
+
+        private void OnApplicationPause(bool pause)
+        {
+            if (paused == pause) return;
+            paused = pause;
+            epochChangePending = true;
+            LabTrackingSpace.Invalidate();
+            if (pause) Shutdown();
+            else
+            {
+                rateStart = Time.unscaledTime;
+                nextSend = retryAt = nextSocketRetry = 0;
+            }
+        }
+
+        private void OnDisable()
+        {
+            LabTrackingSpace.Invalidated -= OnAlignmentLost;
+            Shutdown();
         }
     }
 }

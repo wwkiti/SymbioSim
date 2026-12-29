@@ -19,3 +19,7 @@
 Python 包的版本见 `requirements.txt`。这些包通过安装获取，不随源码 ZIP 复制其安装目录；使用和再分发仍需遵守各自许可证。项目对第三方源码的修改不改变其原始许可要求。
 
 若更新本地 vendor 库，应同时记录版本、来源、修改情况并更新许可。该清单是已识别内容的登记，不是完成全部版权审查的声明。
+
+## 可选交互推理
+
+`visualization/inference/` 适配自 VitaHome 的 traj_share_v2、交互初始化和实时推理流程。HumanML 特征处理沿用源项目注明的 [text-to-motion](https://github.com/EricGuo5513/text-to-motion) 来源，四元数实现保留原版权声明。源目录没有附带该声明引用的独立许可文本，发布前需确认相关授权。检查点、CLIP、分词器、SMPL 参数和训练数据不随代码分发。

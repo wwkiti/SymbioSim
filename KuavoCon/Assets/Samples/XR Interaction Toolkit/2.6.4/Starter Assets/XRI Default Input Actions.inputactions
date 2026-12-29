@@ -940,6 +940,28 @@
                 },
                 {
                     "name": "",
+                    "id": "8f8ff244-26da-4465-aa8d-1f4aea6aa0af",
+                    "path": "<XRController>{LeftHand}/triggerPressed",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Generic XR Controller",
+                    "action": "UI Press",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "30362848-0a2f-436c-b370-694f7330dee5",
+                    "path": "<XRController>{LeftHand}/trigger",
+                    "interactions": "Press(pressPoint=0.55)",
+                    "processors": "",
+                    "groups": "Generic XR Controller",
+                    "action": "UI Press",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "a5bf6a12-a026-46d1-a793-7252c49aaf66",
                     "path": "<HandInteraction>{LeftHand}/pinchReady",
                     "interactions": "",
@@ -1849,6 +1871,28 @@
                     "id": "92bb5b8f-bf48-4dab-af05-50a865773895",
                     "path": "<XRController>{RightHand}/{TriggerButton}",
                     "interactions": "",
+                    "processors": "",
+                    "groups": "Generic XR Controller",
+                    "action": "UI Press",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "2bd24d0b-ab3d-4e66-9065-80f9a4e484e5",
+                    "path": "<XRController>{RightHand}/triggerPressed",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Generic XR Controller",
+                    "action": "UI Press",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "29e64017-5353-46d9-8ba9-42e3b6d7aee0",
+                    "path": "<XRController>{RightHand}/trigger",
+                    "interactions": "Press(pressPoint=0.55)",
                     "processors": "",
                     "groups": "Generic XR Controller",
                     "action": "UI Press",

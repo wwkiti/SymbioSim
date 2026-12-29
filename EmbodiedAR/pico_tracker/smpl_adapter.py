@@ -91,11 +91,13 @@ class PicoSmplFrame:
     pose_smpl_24: np.ndarray       # (24, 4), xyzw, SMPL parent-local rotations
     trans: np.ndarray              # (3,), Pelvis/world translation
     shape: np.ndarray              # (16,), fixed shape parameters
+    captured_at: float
 
     def to_human_message(self) -> dict:
         """Return the message shape consumed by the current visualization path."""
         return {
             "type": "human",
+            "captured_at": self.captured_at,
             "kp": self.joints_world[None, ...],
             "pico_converted_joints": self.joints_world[None, ...],
             "pose": self.pose_smpl_24[None, ...],
@@ -139,6 +141,7 @@ class PicoSmplAdapter:
         pose = local_quat.copy()
         return PicoSmplFrame(
             frame_index=frame.frame_index,
+            captured_at=frame.received_at,
             timestamp_utc_ticks=frame.timestamp_utc_ticks,
             tracking_space_epoch=frame.tracking_space_epoch,
             joints_world=joints_world,
